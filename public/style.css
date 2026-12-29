@@ -164,7 +164,8 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 #emoji-bar button {
     width: 34px; height: 34px; display: grid; place-items: center;
-    border-radius: 11px; font-size: 1.15rem; cursor: pointer; transition: background .15s,transform .15s;
+    border: 0; border-radius: 11px; color: inherit; background: transparent;
+    font-size: 1.15rem; cursor: pointer; transition: background .15s,transform .15s;
 }
 #emoji-bar button:hover { background: var(--panel-hover); transform: translateY(-2px); }
 #input-area {
