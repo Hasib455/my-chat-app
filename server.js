@@ -35,7 +35,8 @@ const io = new Server(server, {
 app.use(express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, filePath) => {
         if (filePath.endsWith('index.html') || filePath.endsWith('client.js') ||
-            filePath.endsWith('moderation.html') || filePath.endsWith('moderation.js')) {
+            filePath.endsWith('moderation.html') || filePath.endsWith('moderation.js') ||
+            filePath.endsWith('rtc-signaling.js')) {
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
         }
     }
