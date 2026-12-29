@@ -45,10 +45,13 @@ test('report image evidence accepts only a small bounded set of safe image data 
         { sender: 'C', dataUrl: 'data:image/jpeg;base64,' + 'a'.repeat(1_000_001) },
         { sender: 'D', dataUrl: 'data:image/webp;base64,aGVsbG8=' }
     ];
-    const result = buildReportImages(images, 3, 1_000_000);
+    const result = buildReportImages(images, 4, 1_000_000);
     assert.equal(result.length, 2);
     assert.equal(result[0].sender, 'A');
     assert.equal(result[1].sender, 'D');
+    const recentOnly = buildReportImages(images, 3, 1_000_000);
+    assert.equal(recentOnly.length, 1);
+    assert.equal(recentOnly[0].sender, 'D');
     assert.deepEqual(buildReportImages(null), []);
     assert.deepEqual(buildReportImages(images, 0), []);
 });
