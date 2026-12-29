@@ -9,7 +9,7 @@ const { Pool } = require('pg');
 const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtcSignal } = require('./lib/realtime-validation');
 const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('./lib/moderation-validation');
-const { allowRateLimitedEvent } = require('./lib/socket-rate-limit');
+const { allowRateLimitedEvent, allowRateLimitedBurst } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
@@ -585,6 +585,9 @@ ${userQuery}`;
         const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
         if (!roomId) return reply({ ok: false, reason: 'no-room' });
+        if (!allowRateLimitedEvent(socket.data, 'lastCallResponseAt', 250)) {
+            return reply({ ok: false, reason: 'rate-limited' });
+        }
         const result = callRegistry.respond(roomId, socket.id, data?.requestId, data?.accepted);
         if (!result.ok) return reply({ ok: false, reason: result.reason });
         io.to(result.callerId).emit('call-response', {
@@ -596,22 +599,27 @@ ${userQuery}`;
 
     socket.on('cancel-call', (data) => {
         const roomId = rooms[socket.id];
-        if (!roomId) return;
+        if (!roomId || !allowRateLimitedEvent(socket.data, 'lastCancelCallAt', 250)) return;
         const cancelled = callRegistry.cancel(roomId, socket.id, data?.requestId);
         if (cancelled) socket.to(roomId).emit('call-cancelled', { requestId: cancelled.requestId });
     });
 
     socket.on('call-signal', (data) => {
         const roomId = rooms[socket.id];
-        const call = roomId ? callRegistry.get(roomId) : null;
-        if (call?.status === 'accepted' && isSafeRtcSignal(data)) {
-            socket.to(roomId).emit('call-signal', data);
-        }
+        if (!roomId || !isSafeRtcSignal(data)) return;
+        const call = callRegistry.get(roomId);
+        if (call?.status !== 'accepted') return;
+        // Allow a short ICE-candidate burst, then cap sustained signaling traffic.
+        const signalAllowed = data.candidate
+            ? allowRateLimitedBurst(socket.data, 'callCandidateBucket', 40, 20)
+            : allowRateLimitedEvent(socket.data, 'lastCallDescriptionAt', 1000);
+        if (signalAllowed) socket.to(roomId).emit('call-signal', data);
     });
 
     socket.on('end-call', () => {
         const roomId = rooms[socket.id];
-        if (roomId && callRegistry.end(roomId)) socket.to(roomId).emit('end-call');
+        if (roomId && allowRateLimitedEvent(socket.data, 'lastEndCallAt', 250) &&
+            callRegistry.end(roomId)) socket.to(roomId).emit('end-call');
     });
 
     /**
