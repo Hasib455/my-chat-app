@@ -468,6 +468,13 @@ msgInput.onkeydown = (event) => {
 const attemptSendMessage = () => {
     const text = msgInput.value.trim();
     if (text) {
+        const unlockMatch = text.match(/^\/ai-unlock\s+(.+)$/i);
+        if (unlockMatch) {
+            socket.emit('unlock-ai-limits', { code: unlockMatch[1] });
+            msgInput.value = '';
+            hideAiMentionMenu();
+            return;
+        }
         socket.emit('send-message', { type: 'text', text });
         msgInput.value = '';
     }
@@ -513,6 +520,10 @@ socket.on('receive-reaction', (data) => {
     if (targetMsg) {
         applyReaction(targetMsg, data.emoji, true);
     }
+});
+
+socket.on('ai-unlock-result', (result) => {
+    addMessage({ id: `ai-unlock-${Date.now()}`, sender: 'Promptly ✨', type: 'text', text: result.message });
 });
 
 socket.on('ai-thinking', () => {

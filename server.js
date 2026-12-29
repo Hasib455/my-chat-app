@@ -3,7 +3,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
-const { randomUUID } = require('crypto');
+const { randomUUID, timingSafeEqual } = require('crypto');
 const { GoogleGenAI } = require("@google/genai");
 
 // Debugging check: this will print 'true' if the key loaded correctly
@@ -35,7 +35,12 @@ app.use(express.static(path.join(__dirname, 'public'), {
 let waitingUsers = [];
 let rooms = {}; 
 let users = {};
-const roomHistory = new Map(); 
+const roomHistory = new Map();
+const roomAiUsage = new Map();
+const AI_REQUEST_COOLDOWN_MS = 8_000;
+const AI_ROOM_LIMIT = 12;
+const AI_PROMPT_MAX_LENGTH = 1_200;
+const AI_UNLOCK_CODE = process.env.PROMPTLY_AI_UNLOCK_CODE || '';
 
 io.on('connection', (socket) => {
     console.log('A user connected:', socket.id);
@@ -74,6 +79,7 @@ io.on('connection', (socket) => {
             rooms[socket.id] = roomId;
             rooms[partner.id] = roomId;
             roomHistory.set(roomId, []);
+            roomAiUsage.set(roomId, { count: 0, inFlight: false, bypassEnabled: false });
 
             // NEW FUNCTION: Calculate shared interests to mention them in chat
             const shared = userInterests.filter(i => partner.interests.includes(i));
@@ -102,6 +108,25 @@ io.on('connection', (socket) => {
         }
     });
 
+    // Secret, server-validated room unlock. The code is never broadcast as a chat message.
+    socket.on('unlock-ai-limits', (data) => {
+        const roomId = rooms[socket.id];
+        const supplied = typeof data?.code === 'string' ? data.code : '';
+        if (!roomId || !AI_UNLOCK_CODE || supplied.length > 256) return;
+        const expectedBuffer = Buffer.from(AI_UNLOCK_CODE);
+        const suppliedBuffer = Buffer.from(supplied);
+        const valid = expectedBuffer.length === suppliedBuffer.length && timingSafeEqual(expectedBuffer, suppliedBuffer);
+        if (!valid) {
+            socket.emit('ai-unlock-result', { ok: false, message: 'That unlock code is not valid.' });
+            return;
+        }
+        const usage = roomAiUsage.get(roomId);
+        if (!usage) return;
+        usage.bypassEnabled = true;
+        roomAiUsage.set(roomId, usage);
+        io.to(roomId).emit('ai-unlock-result', { ok: true, message: 'Private AI mode enabled for this chat. The room question cap and cooldown are lifted.' });
+    });
+
     /**
      * FEATURE: Messaging (Text & Images)
      */
@@ -125,6 +150,11 @@ io.on('connection', (socket) => {
         const mention = messageType === 'text' ? data.text.match(/(^|\s)@(promptly|ai)\b/i) : null;
         if (!mention) return;
         const userQuery = data.text.replace(mention[0], ' ').trim();
+        const usage = roomAiUsage.get(roomId) || { count: 0, inFlight: false };
+        const sendAiNotice = (text) => io.to(roomId).emit('receive-message', {
+            id: randomUUID(), sender: 'Promptly ✨', type: 'text', text
+        });
+
         if (!userQuery) {
             io.to(roomId).emit('receive-message', {
                 id: randomUUID(), sender: 'Promptly ✨', type: 'text',
@@ -132,6 +162,29 @@ io.on('connection', (socket) => {
             });
             return;
         }
+        if (userQuery.length > AI_PROMPT_MAX_LENGTH) {
+            sendAiNotice(`That prompt is a bit long. Keep AI requests under ${AI_PROMPT_MAX_LENGTH.toLocaleString()} characters.`);
+            return;
+        }
+        if (usage.inFlight) {
+            sendAiNotice('I’m already answering a question in this chat — give me a moment. 😊');
+            return;
+        }
+        if (!usage.bypassEnabled && usage.count >= AI_ROOM_LIMIT) {
+            sendAiNotice(`This chat has reached its ${AI_ROOM_LIMIT}-question AI limit. Start a new chat to continue.`);
+            return;
+        }
+        const now = Date.now();
+        const waitMs = AI_REQUEST_COOLDOWN_MS - (now - (usage.lastRequestAt || 0));
+        if (!usage.bypassEnabled && waitMs > 0) {
+            sendAiNotice(`One sec! You can ask me again in ${Math.ceil(waitMs / 1000)} seconds.`);
+            return;
+        }
+
+        usage.count += 1;
+        usage.inFlight = true;
+        usage.lastRequestAt = now;
+        roomAiUsage.set(roomId, usage);
 
         io.to(roomId).emit('ai-thinking');
         try {
@@ -172,6 +225,7 @@ ${userQuery}`;
                 });
             }
         } finally {
+            usage.inFlight = false;
             if (rooms[socket.id] === roomId) io.to(roomId).emit('ai-done');
         }
     });
@@ -268,6 +322,7 @@ ${userQuery}`;
         }
 
         if (roomId) roomHistory.delete(roomId);
+        if (roomId) roomAiUsage.delete(roomId);
 
         // Remove from waiting queue if they were still looking for a partner
         waitingUsers = waitingUsers.filter(u => u.id !== socket.id);
