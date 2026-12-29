@@ -34,3 +34,6 @@ The dashboard supports pending, reviewed, dismissed, actioned, and all-report vi
 ## Email notifications
 
 Brevo is intentionally not wired yet. The moderation flow works without email; add notifications after the database and dashboard have been tested end-to-end. Notification emails should contain no transcript or sensitive report evidence.
+
+
+Report submission attempts are throttled to one per socket every five seconds, in addition to the per-session rolling report limit and the one-report-per-chat guard.
