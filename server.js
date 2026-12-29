@@ -49,6 +49,8 @@ const MODERATION_ADMIN_KEY = process.env.PROMPTLY_MODERATION_ADMIN_KEY || '';
 const REPORT_REASONS = new Set(['harassment', 'threats', 'sexual_content', 'spam', 'impersonation', 'other']);
 const REPORT_TRANSCRIPT_LIMIT = 24;
 const REPORT_MESSAGE_MAX_LENGTH = 1500;
+const REPORT_MAX_PER_SOCKET_WINDOW = 3;
+const REPORT_WINDOW_MS = 10 * 60 * 1000;
 const pool = process.env.DATABASE_URL
     ? new Pool({
         connectionString: process.env.DATABASE_URL,
@@ -348,6 +350,11 @@ ${userQuery}`;
         if (socket.data.reportSubmitted || roomReportInFlight.has(roomId)) {
             return reply({ ok: false, message: 'A report has already been submitted from this chat.' });
         }
+        const now = Date.now();
+        const recentReports = (socket.data.reportTimes || []).filter((timestamp) => now - timestamp < REPORT_WINDOW_MS);
+        if (recentReports.length >= REPORT_MAX_PER_SOCKET_WINDOW) {
+            return reply({ ok: false, message: 'You have submitted several reports recently. Please wait before submitting another.' });
+        }
 
         const reason = typeof data.reason === 'string' ? data.reason : '';
         const explanation = typeof data.explanation === 'string' ? data.explanation.trim().slice(0, 1000) : '';
@@ -384,6 +391,7 @@ ${userQuery}`;
             );
 
             socket.data.reportSubmitted = true;
+            socket.data.reportTimes = [...recentReports, Date.now()];
             reply({ ok: true, message: 'Your report has been securely submitted. Thank you for helping keep Promptly safe.' });
             io.to(roomId).emit('report-chat-ended');
             if (clients) {
