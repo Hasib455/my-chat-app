@@ -121,13 +121,14 @@ io.on('connection', (socket) => {
             roomHistory.set(roomId, history);
         }
 
-        // Mention @Promptly or the legacy @ai command to summon the shared assistant.
-        if (messageType !== 'text' || !/^\s*@(promptly|ai)\b/i.test(data.text)) return;
-        const userQuery = data.text.replace(/^\s*@(promptly|ai)\b/i, '').trim();
+        // Mention @ai or @Promptly anywhere in a text message to summon the shared assistant.
+        const mention = messageType === 'text' ? data.text.match(/(^|\s)@(promptly|ai)\b/i) : null;
+        if (!mention) return;
+        const userQuery = data.text.replace(mention[0], ' ').trim();
         if (!userQuery) {
             io.to(roomId).emit('receive-message', {
                 id: randomUUID(), sender: 'Promptly ✨', type: 'text',
-                text: 'I’m here! Add a question after @Promptly and I’ll jump in.'
+                text: 'I’m here! Add a question after @ai and I’ll jump in.'
             });
             return;
         }
