@@ -14,7 +14,7 @@ const { CallRegistry } = require('./lib/call-registry');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { normalizeAiResponse } = require('./lib/ai-response');
-const { isSafeTenorMediaUrl } = require('./lib/gif-validation');
+const { isSafeGiphyMediaUrl } = require('./lib/gif-validation');
 const { GoogleGenAI } = require("@google/genai");
 
 const { createOptionalAiClient } = require('./lib/optional-ai-client');
@@ -45,7 +45,7 @@ app.get('/api/rtc-config', createRateLimiter({
         })
     });
 });
-// GIF search is proxied server-side so the Tenor API key is never exposed to browsers.
+// GIF search is proxied server-side so the GIPHY API key is never exposed to browsers.
 app.get('/api/gifs/search', createRateLimiter({
     limit: 30,
     windowMs: 60 * 1000,
@@ -53,20 +53,20 @@ app.get('/api/gifs/search', createRateLimiter({
 }), async (req, res) => {
     const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
     if (!query) return res.status(400).json({ error: 'Enter a search term.' });
-    if (!process.env.TENOR_API_KEY) {
-        return res.status(503).json({ error: 'GIF search is not configured yet. Add TENOR_API_KEY in the hosting environment.' });
+    if (!process.env.GIPHY_API_KEY) {
+        return res.status(503).json({ error: 'GIF search is not configured yet. Add GIPHY_API_KEY in the hosting environment.' });
     }
 
     try {
         const params = new URLSearchParams({
             q: query,
-            key: process.env.TENOR_API_KEY,
-            client_key: 'promptly',
+            api_key: process.env.GIPHY_API_KEY,
             limit: '24',
-            media_filter: 'gif,tinygif',
-            contentfilter: 'high'
+            rating: 'pg-13',
+            lang: 'en',
+            bundle: 'messaging_non_clips'
         });
-        const response = await fetch('https://tenor.googleapis.com/v2/search?' + params, {
+        const response = await fetch('https://api.giphy.com/v1/gifs/search?' + params, {
             headers: { Accept: 'application/json' },
             signal: AbortSignal.timeout(7000)
         });
@@ -74,14 +74,14 @@ app.get('/api/gifs/search', createRateLimiter({
         const payload = await response.json();
         const results = (Array.isArray(payload.results) ? payload.results : [])
             .map((item) => {
-                const gifUrl = item?.media_formats?.gif?.url;
-                const previewUrl = item?.media_formats?.tinygif?.url;
-                if (!isSafeTenorMediaUrl(gifUrl)) return null;
+                const gifUrl = item?.images?.original?.url;
+                const previewUrl = item?.images?.fixed_width_small?.url;
+                if (!isSafeGiphyMediaUrl(gifUrl)) return null;
                 return {
                     id: String(item.id || '').slice(0, 80),
                     url: gifUrl,
-                    preview: isSafeTenorMediaUrl(previewUrl) ? previewUrl : gifUrl,
-                    description: String(item.content_description || 'GIF').slice(0, 100)
+                    preview: isSafeGiphyMediaUrl(previewUrl) ? previewUrl : gifUrl,
+                    description: String(item.title || 'GIF').slice(0, 100)
                 };
             })
             .filter(Boolean);
@@ -411,7 +411,7 @@ io.on('connection', (socket) => {
             // Large base64 payloads get a stricter per-socket limit than ordinary text.
             if (!isSafeImageDataUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastImageAt', 2000)) return;
         } else if (messageType === 'gif') {
-            if (!isSafeTenorMediaUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastGifAt', 1000)) return;
+            if (!isSafeGiphyMediaUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastGifAt', 1000)) return;
         } else if (data.text.length > 4000) {
             return;
         }
