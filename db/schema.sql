@@ -1,5 +1,3 @@
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
 CREATE TABLE IF NOT EXISTS moderation_reports (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     reporter_name VARCHAR(32) NOT NULL,
@@ -30,4 +28,4 @@ CREATE INDEX IF NOT EXISTS moderation_reports_delete_after_idx
     WHERE delete_after IS NOT NULL;
 
 COMMENT ON TABLE moderation_reports IS
-    'Stores only user-submitted moderation reports and the recent text-only conversation evidence attached at submission. Do not store unreported chats, images, or voice recordings.';
+    'Stores only user-submitted moderation reports and the recent text-only conversation evidence attached at submission. Unreported chats, images, and voice recordings are not stored.';
