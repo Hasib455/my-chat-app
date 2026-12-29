@@ -248,8 +248,17 @@ function addMessage(data) {
         document.title = `(${unreadCount}) New Message!`;
     }
 
-    // Attach reaction click event
+    // Keep message reactions available to pointer and keyboard users.
+    msgDiv.tabIndex = 0;
+    msgDiv.setAttribute('role', 'group');
+    msgDiv.setAttribute('aria-label', `Message from ${data.sender || 'Stranger'}. Press Enter or Space to react.`);
     msgDiv.onclick = (e) => showReactionMenu(e, msgDiv);
+    msgDiv.onkeydown = (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            showReactionMenu(event, msgDiv);
+        }
+    };
 
     // Smart Auto-Scroll Calculation
     const threshold = 100; 
@@ -748,7 +757,7 @@ window.onload = () => {
 };
 
 // Emoji Bar functionality
-document.querySelectorAll('#emoji-bar span').forEach(emojiSpan => {
+document.querySelectorAll('#emoji-bar button').forEach(emojiSpan => {
     emojiSpan.onclick = () => {
         msgInput.value += emojiSpan.innerText;
         msgInput.focus();
