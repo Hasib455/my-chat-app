@@ -11,6 +11,8 @@
   const evidenceCache = new Map();
   let token = sessionStorage.getItem('promptly-moderation-key') || '';
   let filter = 'pending';
+  let idleTimer = null;
+  const IDLE_LOCK_MS = 15 * 60 * 1000;
 
   const labels = {
     harassment: 'Harassment or bullying',
@@ -44,7 +46,14 @@
     }
     return data;
   }
+  function scheduleIdleLock() {
+    clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(() => {
+      lockDesk('Safety Desk locked after 15 minutes of inactivity. Sign in again.');
+    }, IDLE_LOCK_MS);
+  }
   function showWorkspace() {
+    scheduleIdleLock();
     login.classList.add('hidden');
     workspace.classList.remove('hidden');
     loadReports();
@@ -205,19 +214,27 @@
       loadStatus.textContent = error.message;
     }
   }
-  function lockDesk() {
+  function lockDesk(message = '') {
+    clearTimeout(idleTimer);
+    idleTimer = null;
     token = '';
     sessionStorage.removeItem('promptly-moderation-key');
     workspace.classList.add('hidden');
     login.classList.remove('hidden');
     keyInput.value = '';
-    loginError.textContent = '';
+    loginError.textContent = message;
     reportsEl.replaceChildren();
     reportsCache = [];
     evidenceCache.clear();
     searchInput.value = '';
   }
   searchInput.addEventListener('input', renderReports);
+  // Keep the moderator session short-lived on unattended or shared devices.
+  ['pointerdown', 'keydown', 'touchstart'].forEach((eventName) => {
+    document.addEventListener(eventName, () => {
+      if (token && !workspace.classList.contains('hidden')) scheduleIdleLock();
+    }, { passive: true });
+  });
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     token = keyInput.value.trim();
