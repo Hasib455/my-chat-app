@@ -5,6 +5,7 @@ let localStream;
 let peerConnection;
 let isStartingCall = false;
 let callStatus = 'idle';
+let activeCallRequestId = null;
 let callRequestTimeout = null;
 let callConnectionTimeout = null;
 let callDisconnectTimeout = null;
@@ -531,6 +532,7 @@ function endCall(notifyPartner = true, message = '') {
     setCallUiState('idle');
 
     if (notifyPartner && wasActive) socket.emit('end-call');
+    activeCallRequestId = null;
     if (message) alert(message);
 }
 
@@ -631,11 +633,23 @@ document.getElementById('call-btn').onclick = () => {
     setCallUiState('requesting', 'Waiting for the other person to accept…');
     callRequestTimeout = setTimeout(() => {
         if (callStatus === 'requesting') {
+            if (activeCallRequestId) socket.emit('cancel-call', { requestId: activeCallRequestId });
             endCall(false);
             alert('No answer yet. You can try calling again.');
         }
     }, 30_000);
-    socket.emit('call-request');
+    socket.emit('call-request', {}, (result) => {
+        if (!result?.ok) {
+            clearTimeout(callRequestTimeout);
+            callRequestTimeout = null;
+            endCall(false);
+            alert(result?.reason === 'busy'
+                ? 'A call is already in progress. Try again in a moment.'
+                : 'Could not send the call request. Please try again.');
+            return;
+        }
+        activeCallRequestId = result.requestId;
+    });
 };
 
 /**
@@ -790,27 +804,42 @@ socket.on('report-chat-ended', () => {
 });
 
 socket.on('call-request', (data) => {
+    if (!data?.requestId) return;
     if (callStatus !== 'idle') {
-        socket.emit('call-response', { accepted: false });
+        socket.emit('call-response', { requestId: data.requestId, accepted: false });
         return;
     }
+    activeCallRequestId = data.requestId;
     setCallUiState('ringing', 'Incoming video call');
     const accept = confirm(`${data.from} wants to start a video call. Accept?`);
     if (accept) {
         setCallUiState('connecting', 'Preparing your camera and microphone…');
-        socket.emit('call-response', { accepted: true });
-        startVideoCall(false);
+        socket.emit('call-response', { requestId: data.requestId, accepted: true }, (result) => {
+            if (!result?.ok || !result.accepted) {
+                endCall(false);
+                alert('That call request has expired. Ask the other person to call again.');
+                return;
+            }
+            startVideoCall(false);
+        });
     } else {
         setCallUiState('idle');
-        socket.emit('call-response', { accepted: false });
+        activeCallRequestId = null;
+        socket.emit('call-response', { requestId: data.requestId, accepted: false });
     }
 });
 
+socket.on('call-cancelled', (data) => {
+    if (data?.requestId !== activeCallRequestId) return;
+    endCall(false);
+    alert('The call request was cancelled or timed out.');
+});
+
 socket.on('call-response', (data) => {
-    if (callStatus !== 'requesting') return;
+    if (callStatus !== 'requesting' || data?.requestId !== activeCallRequestId) return;
     clearTimeout(callRequestTimeout);
     callRequestTimeout = null;
-    if (data?.accepted) {
+    if (data.accepted) {
         setCallUiState('connecting', 'The other person accepted · connecting…');
         startVideoCall(true);
     } else {
