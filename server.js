@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const { randomUUID, timingSafeEqual } = require('crypto');
 const { Pool } = require('pg');
+const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtcSignal } = require('./lib/realtime-validation');
 const { GoogleGenAI } = require("@google/genai");
 
 // Debugging check: this will print 'true' if the key loaded correctly
@@ -145,13 +146,11 @@ io.on('connection', (socket) => {
      * FEATURE: Interest-Based Matching
      */
     socket.on('find-partner', (data) => {
-        // Store user display name
-        users[socket.id] = data.name || "Stranger";
-        
-        // Parse interests into a clean array
-        const userInterests = data.interests 
-            ? data.interests.toLowerCase().split(',').map(i => i.trim()).filter(i => i !== "") 
-            : [];
+        const profile = normalizeMatchProfile(data);
+        if (!profile) return;
+        // Keep public profile fields bounded and normalized before matchmaking.
+        users[socket.id] = profile.name;
+        const userInterests = profile.interests;
 
         // Look for a partner with at least one matching interest
         let partnerIndex = waitingUsers.findIndex(u => 
@@ -231,6 +230,7 @@ io.on('connection', (socket) => {
         if (!roomId || !data || typeof data.text !== 'string') return;
 
         const messageType = data.type === 'image' ? 'image' : 'text';
+        if (messageType === 'image' ? !isSafeImageDataUrl(data.text) : data.text.length > 4000) return;
         const message = { id: randomUUID(), type: messageType, text: data.text };
         socket.emit('receive-message', { ...message, sender: 'Me' });
         socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
@@ -275,7 +275,8 @@ io.on('connection', (socket) => {
             return;
         }
         const now = Date.now();
-        const waitMs = AI_REQUEST_COOLDOWN_MS - (now - (socket.data.aiLastRequestAt || 0));
+        // Cooldown belongs to the room, not an individual socket: two users cannot alternate to bypass it.
+        const waitMs = AI_REQUEST_COOLDOWN_MS - (now - (usage.lastRequestAt || 0));
         if (!usage.bypassEnabled && waitMs > 0) {
             sendAiNotice(`One sec! You can ask me again in ${Math.ceil(waitMs / 1000)} seconds.`);
             return;
@@ -458,7 +459,7 @@ ${userQuery}`;
     // Keep the existing signal relay for the actual connection data
     socket.on('call-signal', (data) => {
         const roomId = rooms[socket.id];
-        if (roomId) {
+        if (roomId && isSafeRtcSignal(data)) {
             socket.to(roomId).emit('call-signal', data);
         }
     });
@@ -476,7 +477,7 @@ ${userQuery}`;
      */
     socket.on('send-voice', (data) => {
         const roomId = rooms[socket.id];
-        if (roomId) {
+        if (roomId && data && isSafeAudioDataUrl(data.blob)) {
             const message = { id: randomUUID(), type: 'audio', text: data.blob };
             socket.emit('receive-message', { ...message, sender: 'Me' });
             socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
