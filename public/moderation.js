@@ -34,7 +34,11 @@
       cache: 'no-store'
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Request failed.');
+    if (!response.ok) {
+      const error = new Error(data.error || 'Request failed.');
+      error.status = response.status;
+      throw error;
+    }
     return data;
   }
   function showWorkspace() {
@@ -139,7 +143,13 @@
       showWorkspace();
     } catch (error) {
       token = '';
-      loginError.textContent = error.message === 'Moderation access is unavailable.' ? 'The moderation key is not configured on the server.' : 'That key was not accepted.';
+      if (error.message === 'Moderation access is unavailable.') {
+        loginError.textContent = 'The moderation key is not configured on the server.';
+      } else if (error.status === 503) {
+        loginError.textContent = 'Report storage is unavailable. Check the Neon connection and try again.';
+      } else {
+        loginError.textContent = 'That key was not accepted.';
+      }
     }
   });
   document.querySelectorAll('[data-filter]').forEach((button) => {
