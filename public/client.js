@@ -34,6 +34,7 @@ async function loadRtcConfig() {
     return fallbackRtcConfig;
 }
 let chatHistory = [];
+let chatHistoryTrimmed = false;
 const MAX_VISIBLE_MESSAGES = 500;
 const MAX_SAVED_CHAT_ENTRIES = 1000; 
 let isFocused = true;
@@ -211,6 +212,7 @@ function appendChatHistory(entry) {
     chatHistory.push(entry);
     if (chatHistory.length > MAX_SAVED_CHAT_ENTRIES) {
         chatHistory.splice(0, chatHistory.length - MAX_SAVED_CHAT_ENTRIES);
+        chatHistoryTrimmed = true;
     }
 }
 
@@ -586,7 +588,10 @@ socket.on('end-call', () => {
  */
 document.getElementById('save-btn').onclick = () => {
     if (chatHistory.length === 0) return alert("No messages to save yet.");
-    const logContent = chatHistory.join('\n');
+    const logContent = [
+        ...(chatHistoryTrimmed ? ['[Earlier messages omitted to keep this download lightweight.]'] : []),
+        ...chatHistory
+    ].join('\n');
     const blob = new Blob([logContent], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
