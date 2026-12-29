@@ -25,6 +25,7 @@ let chatHistory = [];
 let isFocused = true;
 let unreadCount = 0;
 let typingTimeout;
+let hadSocketDisconnect = false;
 
 // DOM Elements
 const setupDiv = document.getElementById('setup');
@@ -681,6 +682,7 @@ startBtn.onclick = () => {
     
     // PERSISTENCE: Save name for next refresh
     localStorage.setItem('Promptly-name', name);
+    localStorage.setItem('Promptly-interests', interests);
     
     socket.emit('find-partner', { name, interests });
     
@@ -812,6 +814,47 @@ socket.on('display-typing', () => {
     }, 2000);
 });
 
+const connectionBanner = document.getElementById('connection-banner');
+const connectionMessage = document.getElementById('connection-message');
+const connectionRetry = document.getElementById('connection-retry');
+
+connectionRetry.onclick = () => location.reload();
+
+socket.on('disconnect', (reason) => {
+    if (chatContainer.style.display === 'none') {
+        startBtn.disabled = false;
+        startBtn.innerHTML = 'Find a stranger <span aria-hidden="true">→</span>';
+        return;
+    }
+    hadSocketDisconnect = true;
+    connectionBanner.hidden = false;
+    connectionMessage.textContent = 'Connection lost. Promptly is trying to reconnect…';
+    connectionRetry.hidden = true;
+    document.getElementById('input-area').inert = true;
+    document.getElementById('header-actions').inert = true;
+    endCall(false);
+    if (mediaRecorder?.state === 'recording') mediaRecorder.stop();
+    recordingStream?.getTracks().forEach(track => track.stop());
+    recordingStream = null;
+    clearTimeout(recordingTimeout);
+    recordBtn.disabled = true;
+});
+
+socket.on('connect', () => {
+    if (!hadSocketDisconnect) return;
+    connectionMessage.textContent = 'Connection restored. Your previous chat has ended. Start a fresh match to continue.';
+    connectionRetry.hidden = false;
+    connectionRetry.textContent = 'Find a new partner';
+    recordBtn.disabled = false;
+});
+
+socket.on('connect_error', () => {
+    if (chatContainer.style.display !== 'none') {
+        connectionBanner.hidden = false;
+        connectionMessage.textContent = 'Unable to reach Promptly. Checking your connection…';
+    }
+});
+
 socket.on('partner-left', () => {
     alert("The stranger has disconnected.");
     location.reload();
@@ -890,11 +933,12 @@ themeToggle.onclick = () => {
 window.onload = () => {
     const nameInput = document.getElementById('name-input');
     const savedName = localStorage.getItem('Promptly-name');
+    const interestsInput = document.getElementById('interests-input');
+    const savedInterests = localStorage.getItem('Promptly-interests');
 
-    // Only restore saved name if the input is currently empty
-    if (savedName && nameInput.value === "") {
-        nameInput.value = savedName;
-    }
+    // Restore the last-used matching profile after a reconnect or page refresh.
+    if (savedName && nameInput.value === "") nameInput.value = savedName;
+    if (savedInterests && interestsInput.value === "") interestsInput.value = savedInterests;
 };
 
 // Emoji Bar functionality
