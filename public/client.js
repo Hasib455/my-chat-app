@@ -3,6 +3,8 @@ const socket = io();
 // State management
 let localStream;
 let peerConnection;
+let isStartingCall = false;
+const rtcSignalQueue = new window.PromptlyRtcSignalQueue();
 let mediaRecorder;
 let audioChunks = [];
 const rtcConfig = { 
@@ -279,38 +281,78 @@ document.getElementById('image-input').onchange = (e) => {
  * 4.5 VIDEO CALLING
  */
 async function startVideoCall(isOfferer) {
+    if (isStartingCall || peerConnection) return;
+    isStartingCall = true;
     try {
+        if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
+            throw new Error('Video calling is not supported by this browser.');
+        }
+
         const overlay = document.getElementById('video-overlay');
         const localVid = document.getElementById('local-video');
         const remoteVid = document.getElementById('remote-video');
-        
+
         localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        
-        overlay.style.display = 'flex'; // Show the UI
+        overlay.style.display = 'flex';
         localVid.srcObject = localStream;
 
         peerConnection = new RTCPeerConnection(rtcConfig);
-        
-        // Add tracks
         localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
 
-        peerConnection.onicecandidate = (e) => {
-            if (e.candidate) socket.emit('call-signal', { candidate: e.candidate });
+        const activeConnection = peerConnection;
+        activeConnection.onicecandidate = (event) => {
+            if (event.candidate && peerConnection === activeConnection) {
+                socket.emit('call-signal', { candidate: event.candidate });
+            }
+        };
+        activeConnection.ontrack = (event) => {
+            if (peerConnection === activeConnection) {
+                remoteVid.srcObject = event.streams[0];
+            }
+        };
+        activeConnection.onconnectionstatechange = () => {
+            if (peerConnection !== activeConnection) return;
+            if (activeConnection.connectionState === 'failed' || activeConnection.connectionState === 'closed') {
+                endCall(false);
+            }
         };
 
-        peerConnection.ontrack = (e) => {
-            remoteVid.srcObject = e.streams[0];
-        };
+        rtcSignalQueue.attach(activeConnection);
 
         if (isOfferer) {
-            const offer = await peerConnection.createOffer();
-            await peerConnection.setLocalDescription(offer);
-            socket.emit('call-signal', { sdp: offer });
+            const offer = await activeConnection.createOffer();
+            await activeConnection.setLocalDescription(offer);
+            socket.emit('call-signal', { sdp: activeConnection.localDescription });
         }
-    } catch (err) {
-        alert("Camera access denied.");
+    } catch (error) {
+        endCall(false);
+        alert(error.name === 'NotAllowedError'
+            ? 'Camera or microphone permission was denied. Check your browser permissions and try again.'
+            : (error.message || 'Could not start the video call. Please try again.'));
+    } finally {
+        isStartingCall = false;
     }
 }
+
+async function applyRtcSignal(data, connection) {
+    if (!connection || connection !== peerConnection) return;
+    if (data.sdp) {
+        await connection.setRemoteDescription(data.sdp);
+        if (data.sdp.type === 'offer') {
+            const answer = await connection.createAnswer();
+            await connection.setLocalDescription(answer);
+            socket.emit('call-signal', { sdp: connection.localDescription });
+        }
+    } else if (data.candidate) {
+        await connection.addIceCandidate(data.candidate);
+    }
+}
+rtcSignalQueue.setApplySignal(applyRtcSignal);
+rtcSignalQueue.onError = (error) => {
+    console.error('WebRTC signaling failed:', error);
+    endCall(false);
+    alert('The video connection could not be established. Please try calling again.');
+};
 
 const recordBtn = document.getElementById('record-btn'); // Create this in HTML
 
@@ -341,23 +383,23 @@ recordBtn.onclick = async () => {
  */
 function endCall(notifyPartner = true) {
     const overlay = document.getElementById('video-overlay');
-    
-    // Stop all camera/mic tracks
     if (localStream) {
         localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
     }
-    
-    // Close Peer Connection
     if (peerConnection) {
+        peerConnection.onicecandidate = null;
+        peerConnection.ontrack = null;
+        peerConnection.onconnectionstatechange = null;
         peerConnection.close();
         peerConnection = null;
     }
+    rtcSignalQueue.reset();
+    document.getElementById('local-video').srcObject = null;
+    document.getElementById('remote-video').srcObject = null;
+    overlay.style.display = 'none';
 
-    overlay.style.display = 'none'; // Hide UI
-    
-    if (notifyPartner) {
-        socket.emit('end-call');
-    }
+    if (notifyPartner) socket.emit('end-call');
 }
 
 // Button listener
@@ -626,17 +668,8 @@ socket.on('call-response', (data) => {
     }
 });
 
-socket.on('call-signal', async (data) => {
-    if (data.sdp) {
-        await peerConnection.setRemoteDescription(new RTCSessionDescription(data.sdp));
-        if (data.sdp.type === 'offer') {
-            const answer = await peerConnection.createAnswer();
-            await peerConnection.setLocalDescription(answer);
-            socket.emit('call-signal', { sdp: answer });
-        }
-    } else if (data.candidate) {
-        await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
-    }
+socket.on('call-signal', (data) => {
+    if (data && (data.sdp || data.candidate)) rtcSignalQueue.receive(data);
 });
 
 /**
