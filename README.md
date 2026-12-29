@@ -11,7 +11,8 @@ Promptly is a lightweight, real-time chat experience that matches people for one
 - Optional private AI unlock and per-room usage guardrails
 - User-submitted moderation reports with bounded recent text and image evidence
 - Private Safety Desk for report review and retention management
-- Responsive dark/light chat interface
+- Responsive interface with five curated colour palettes and private custom backdrops
+- Searchable Tenor GIF picker with server-side API key protection
 
 ## Install Promptly on your phone
 
@@ -37,6 +38,7 @@ Configure these in the hosting provider, not in source control:
 | `PROMPTLY_MODERATION_ADMIN_KEY` | Recommended with database | Private Safety Desk access |
 | `PROMPTLY_TURN_URLS` | Optional | Comma-separated TURN/TURNS relay URLs |
 | `PROMPTLY_TURN_SHARED_SECRET` | Optional | Coturn TURN REST shared secret; never exposed to browsers |
+| `TENOR_API_KEY` | Optional | Tenor API key for searchable GIFs; stored server-side only |
 
 Generate a moderation key locally with `openssl rand -hex 32`. Never paste secrets into issues, commits, screenshots, or chat messages.
 
@@ -48,13 +50,14 @@ npm test
 npm start
 ```
 
-The app listens on `PORT` when provided, otherwise port 3000. Open `http://localhost:3000`.
+The app listens on `PORT` when provided, otherwise port 3000. Open `http://localhost:3000`. Add a Tenor API key as `TENOR_API_KEY` to enable GIF search; without it, the rest of the app works normally.
 
 ## Moderation and privacy boundaries
 
 - Unreported conversations are not written to the moderation database.
 - A submitted report stores up to the latest 24 text messages and up to 3 recent eligible images (each bounded to roughly 750 KB).
-- Voice notes are not copied into report evidence.
+- Voice notes and GIF messages are not copied into report evidence. GIF searches send the search phrase to Tenor; selected GIF media is served by Tenor.
+- Theme palettes and custom backdrops are stored in the user's browser only; custom backdrops are not uploaded.
 - Reports remain pending until reviewed. A report moved to reviewed, dismissed, or actioned is scheduled for deletion after 7 days.
 - Report submission ends the active chat for both participants.
 - The Safety Desk is served at `/moderation.html`; keep its access key private.
