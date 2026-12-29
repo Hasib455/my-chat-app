@@ -33,7 +33,9 @@ async function loadRtcConfig() {
     }
     return fallbackRtcConfig;
 }
-let chatHistory = []; 
+let chatHistory = [];
+const MAX_VISIBLE_MESSAGES = 500;
+const MAX_SAVED_CHAT_ENTRIES = 1000; 
 let isFocused = true;
 let unreadCount = 0;
 let typingTimeout;
@@ -205,6 +207,13 @@ function renderMarkdown(container, source) {
 /**
  * 3. MESSAGE RENDERING & SMART SCROLL
  */
+function appendChatHistory(entry) {
+    chatHistory.push(entry);
+    if (chatHistory.length > MAX_SAVED_CHAT_ENTRIES) {
+        chatHistory.splice(0, chatHistory.length - MAX_SAVED_CHAT_ENTRIES);
+    }
+}
+
 function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
     const msgDiv = document.createElement('div');
@@ -227,10 +236,10 @@ function addMessage(data) {
             img.style.borderRadius = '12px';
             img.style.display = 'block';
             msgDiv.appendChild(img);
-            chatHistory.push(`${data.sender} [${timeStr}]: (Image)`);
+            appendChatHistory(`${data.sender} [${timeStr}]: (Image)`);
         } else {
             msgDiv.textContent = '[Unsupported image]';
-            chatHistory.push(`${data.sender} [${timeStr}]: (Unsupported image)`);
+            appendChatHistory(`${data.sender} [${timeStr}]: (Unsupported image)`);
         }
     } else if (data.type === 'audio') {
         const audio = document.createElement('audio');
@@ -239,17 +248,17 @@ function addMessage(data) {
             audio.controls = true;
             audio.src = data.text;
             msgDiv.appendChild(audio);
-            chatHistory.push(`${data.sender} [${timeStr}]: (Voice Note)`);
+            appendChatHistory(`${data.sender} [${timeStr}]: (Voice Note)`);
         } else {
             msgDiv.textContent = '[Unsupported voice note]';
-            chatHistory.push(`${data.sender} [${timeStr}]: (Unsupported voice note)`);
+            appendChatHistory(`${data.sender} [${timeStr}]: (Unsupported voice note)`);
         }
     } else {
         const messageText = document.createElement('div');
         renderMarkdown(messageText, typeof data.text === 'string' ? data.text : '');
         messageText.className = 'message-content';
         msgDiv.appendChild(messageText);
-        chatHistory.push(`${data.sender} [${timeStr}]: ${messageText.textContent}`);
+        appendChatHistory(`${data.sender} [${timeStr}]: ${messageText.textContent}`);
     }
 
     const timestamp = document.createElement('span');
@@ -284,6 +293,9 @@ function addMessage(data) {
     const isAtBottom = (messagesDiv.scrollHeight - messagesDiv.clientHeight) <= (messagesDiv.scrollTop + threshold);
 
     messagesDiv.appendChild(msgDiv);
+    while (messagesDiv.children.length > MAX_VISIBLE_MESSAGES) {
+        messagesDiv.firstElementChild?.remove();
+    }
 
     if (isAtBottom) {
         messagesDiv.scrollTop = messagesDiv.scrollHeight;
