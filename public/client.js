@@ -401,6 +401,15 @@ socket.on('receive-reaction', (data) => {
     }
 });
 
+socket.on('ai-thinking', () => {
+    typingDiv.innerText = 'Promptly is thinking…';
+    clearTimeout(typingTimeout);
+});
+
+socket.on('ai-done', () => {
+    typingDiv.innerText = '';
+});
+
 socket.on('display-typing', () => {
     const partner = partnerNameDisplay.innerText;
     typingDiv.innerText = `${partner} is typing...`;
