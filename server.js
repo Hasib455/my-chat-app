@@ -20,6 +20,9 @@ const app = express();
 app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use(express.json({ limit: '2kb' }));
+
+// Lightweight platform health check: chat remains healthy even if optional report storage is offline.
+app.get('/healthz', (_req, res) => res.status(200).type('text/plain').send('ok'));
 const server = http.createServer(app);
 
 /** 
@@ -519,6 +522,32 @@ ${userQuery}`;
         console.log('User disconnected:', socket.id);
     });
 });
+
+let shuttingDown = false;
+function gracefulShutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}; closing Promptly gracefully.`);
+    const forceExit = setTimeout(() => {
+        console.error('Graceful shutdown timed out.');
+        process.exit(1);
+    }, 10_000);
+    forceExit.unref();
+
+    io.close(async () => {
+        try {
+            if (pool) await pool.end();
+            clearTimeout(forceExit);
+            console.log('Promptly shutdown complete.');
+        } catch (error) {
+            console.error('Shutdown cleanup failed:', error.message);
+            process.exitCode = 1;
+        }
+    });
+}
+
+process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.once('SIGINT', () => gracefulShutdown('SIGINT'));
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {
