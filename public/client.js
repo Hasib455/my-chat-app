@@ -47,67 +47,65 @@ window.onblur = () => {
  * 2. REACTION SYSTEM (Floating Menu)
  */
 function showReactionMenu(e, msgElement) {
-    // Prevent multiple menus
-    const oldMenu = document.querySelector('.reaction-menu');
-    if (oldMenu) oldMenu.remove();
+    e.stopPropagation();
+    document.querySelectorAll('.reaction-menu').forEach(menu => menu.remove());
 
     const menu = document.createElement('div');
     menu.className = 'reaction-menu';
-    
-    // Explicit emoji list for reactions
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', 'React to message');
     const reactionEmojis = ['❤️', '🔥', '😂', '👍', '✨', '😮'];
-    
+
     reactionEmojis.forEach(emoji => {
-        const span = document.createElement('span');
-        span.innerText = emoji;
-        span.onclick = (ev) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'reaction-option';
+        button.textContent = emoji;
+        button.setAttribute('aria-label', `React with ${emoji}`);
+        button.onclick = (ev) => {
             ev.stopPropagation();
-            applyReaction(msgElement, emoji, false); // Local update
-            socket.emit('send-reaction', { emoji: emoji, messageId: msgElement.id }); // Sync to partner
+            applyReaction(msgElement, emoji, false);
+            socket.emit('send-reaction', { emoji, messageId: msgElement.id });
             menu.remove();
         };
-        menu.appendChild(span);
+        menu.appendChild(button);
     });
 
     document.body.appendChild(menu);
-
-    // Positioning logic (relative to the message clicked)
     const rect = msgElement.getBoundingClientRect();
-    menu.style.left = `${rect.left + (rect.width / 2) - 100}px`;
-    menu.style.top = `${window.scrollY + rect.top - 70}px`;
+    const menuWidth = menu.offsetWidth;
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - menuWidth / 2, window.innerWidth - menuWidth - 8));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${Math.max(8, rect.top - menu.offsetHeight - 10)}px`;
 
-    // Screen boundary check
-    if (parseInt(menu.style.left) < 10) menu.style.left = '10px';
-
-    // Click away to close menu
-    setTimeout(() => {
-        const closeHandler = () => {
-            if (menu) menu.remove();
-            window.removeEventListener('click', closeHandler);
-        };
-        window.addEventListener('click', closeHandler);
-    }, 50);
+    const closeHandler = (event) => {
+        if (!menu.contains(event.target)) {
+            menu.remove();
+            window.removeEventListener('pointerdown', closeHandler);
+        }
+    };
+    setTimeout(() => window.addEventListener('pointerdown', closeHandler), 0);
 }
 
 function applyReaction(el, emoji, fromPartner) {
+    if (!el || !el.isConnected) return;
     let container = el.querySelector('.reaction-container');
     if (!container) {
         container = document.createElement('div');
         container.className = 'reaction-container';
+        container.setAttribute('aria-label', 'Message reactions');
         el.appendChild(container);
     }
-    
+
     const reactorClass = fromPartner ? 'res-partner' : 'res-me';
     let badge = container.querySelector(`.${reactorClass}`);
-    
     if (!badge) {
         badge = document.createElement('span');
         badge.className = `reaction-badge ${reactorClass}`;
         container.appendChild(badge);
     }
-    badge.innerText = emoji;
+    badge.textContent = emoji;
 }
-
 /**
  * 3. MESSAGE RENDERING & SMART SCROLL
  */
@@ -115,33 +113,56 @@ function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
     const msgDiv = document.createElement('div');
     msgDiv.className = `msg ${side}`;
-    msgDiv.id = data.id; // Use the ID passed from the server
+    msgDiv.dataset.sender = data.sender || '';
+    msgDiv.id = data.id || `message-${Date.now()}-${Math.random().toString(36).slice(2)}`; // Stable across both clients when supplied by the server
     
     // Generate Current Timestamp
     const now = new Date();
     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const timestampHTML = `<span class="timestamp" style="display:block; font-size:0.7rem; margin-top:5px; opacity:0.6;">${timeStr}</span>`;
 
+    // Never parse chat content as HTML. Messages are untrusted user input.
     if (data.type === 'image') {
         const img = document.createElement('img');
-        img.src = data.text;
-        img.style.maxWidth = '100%';
-        img.style.borderRadius = '12px';
-        img.style.display = 'block';
-        msgDiv.appendChild(img);
-        msgDiv.innerHTML += timestampHTML;
-        chatHistory.push(`${data.sender} [${timeStr}]: (Image)`);
+        if (typeof data.text === 'string' &&
+            /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data.text)) {
+            img.src = data.text;
+            img.alt = 'Shared image';
+            img.style.maxWidth = '100%';
+            img.style.borderRadius = '12px';
+            img.style.display = 'block';
+            msgDiv.appendChild(img);
+            chatHistory.push(`${data.sender} [${timeStr}]: (Image)`);
+        } else {
+            msgDiv.textContent = '[Unsupported image]';
+            chatHistory.push(`${data.sender} [${timeStr}]: (Unsupported image)`);
+        }
     } else if (data.type === 'audio') {
         const audio = document.createElement('audio');
-        audio.controls = true;
-        audio.src = data.text; // The base64/blob string
-        msgDiv.appendChild(audio);
-        msgDiv.innerHTML += timestampHTML;
-        chatHistory.push(`${data.sender} [${timeStr}]: (Voice Note)`);
+        if (typeof data.text === 'string' &&
+            /^data:audio\/(?:ogg|webm|mpeg|wav|mp4)(?:;[^,]*)?;base64,/i.test(data.text)) {
+            audio.controls = true;
+            audio.src = data.text;
+            msgDiv.appendChild(audio);
+            chatHistory.push(`${data.sender} [${timeStr}]: (Voice Note)`);
+        } else {
+            msgDiv.textContent = '[Unsupported voice note]';
+            chatHistory.push(`${data.sender} [${timeStr}]: (Unsupported voice note)`);
+        }
     } else {
-        msgDiv.innerHTML = `<div>${data.text}</div>${timestampHTML}`;
-        chatHistory.push(`${data.sender} [${timeStr}]: ${data.text}`);
+        const messageText = document.createElement('div');
+        messageText.textContent = typeof data.text === 'string' ? data.text : '';
+        msgDiv.appendChild(messageText);
+        chatHistory.push(`${data.sender} [${timeStr}]: ${messageText.textContent}`);
     }
+
+    const timestamp = document.createElement('span');
+    timestamp.className = 'timestamp';
+    timestamp.style.display = 'block';
+    timestamp.style.fontSize = '0.7rem';
+    timestamp.style.marginTop = '5px';
+    timestamp.style.opacity = '0.6';
+    timestamp.textContent = timeStr;
+    msgDiv.appendChild(timestamp);
 
     // Unread Count logic
     if (!isFocused && side === 'stranger') {
@@ -378,6 +399,15 @@ socket.on('receive-reaction', (data) => {
     if (targetMsg) {
         applyReaction(targetMsg, data.emoji, true);
     }
+});
+
+socket.on('ai-thinking', () => {
+    typingDiv.innerText = 'Promptly is thinking…';
+    clearTimeout(typingTimeout);
+});
+
+socket.on('ai-done', () => {
+    typingDiv.innerText = '';
 });
 
 socket.on('display-typing', () => {
