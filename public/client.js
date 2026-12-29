@@ -330,6 +330,8 @@ function addMessage(data) {
 /**
  * 4. MEDIA & FILE HANDLING
  */
+document.getElementById('image-btn').onclick = () => document.getElementById('image-input').click();
+
 document.getElementById('image-input').onchange = (event) => {
     const input = event.target;
     const file = input.files[0];
