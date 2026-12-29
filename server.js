@@ -14,6 +14,7 @@ const { CallRegistry } = require('./lib/call-registry');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { normalizeAiResponse } = require('./lib/ai-response');
+const { isSafeGiphyMediaUrl } = require('./lib/gif-validation');
 const { GoogleGenAI } = require("@google/genai");
 
 const { createOptionalAiClient } = require('./lib/optional-ai-client');
@@ -44,6 +45,54 @@ app.get('/api/rtc-config', createRateLimiter({
         })
     });
 });
+// GIF search is proxied server-side so the GIPHY API key is never exposed to browsers.
+app.get('/api/gifs/search', createRateLimiter({
+    limit: 30,
+    windowMs: 60 * 1000,
+    message: 'GIF search is moving a little fast. Please wait a moment.'
+}), async (req, res) => {
+    const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+    if (!query) return res.status(400).json({ error: 'Enter a search term.' });
+    if (!process.env.GIPHY_API_KEY) {
+        return res.status(503).json({ error: 'GIF search is not configured yet. Add GIPHY_API_KEY in the hosting environment.' });
+    }
+
+    try {
+        const params = new URLSearchParams({
+            q: query,
+            api_key: process.env.GIPHY_API_KEY,
+            limit: '24',
+            rating: 'pg-13',
+            lang: 'en',
+            bundle: 'messaging_non_clips'
+        });
+        const response = await fetch('https://api.giphy.com/v1/gifs/search?' + params, {
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(7000)
+        });
+        if (!response.ok) throw new Error('GIF provider returned ' + response.status);
+        const payload = await response.json();
+        const results = (Array.isArray(payload.data) ? payload.data : [])
+            .map((item) => {
+                const gifUrl = item?.images?.fixed_width?.url;
+                const previewUrl = item?.images?.fixed_width_small?.url;
+                if (!isSafeGiphyMediaUrl(gifUrl)) return null;
+                return {
+                    id: String(item.id || '').slice(0, 80),
+                    url: gifUrl,
+                    preview: isSafeGiphyMediaUrl(previewUrl) ? previewUrl : gifUrl,
+                    description: String(item.title || 'GIF').slice(0, 100)
+                };
+            })
+            .filter(Boolean);
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ results });
+    } catch (error) {
+        console.error('GIF search failed:', error.message);
+        return res.status(502).json({ error: 'GIF search is temporarily unavailable. Please try again.' });
+    }
+});
+
 const server = http.createServer(app);
 
 /** 
@@ -354,13 +403,15 @@ io.on('connection', (socket) => {
      */
     socket.on('send-message', async (data) => {
         const roomId = rooms[socket.id];
-        if (!allowRateLimitedEvent(socket.data, 'lastMessageAt', 150)) return;
         if (!roomId || !data || typeof data.text !== 'string') return;
+        if (!allowRateLimitedEvent(socket.data, 'lastMessageAt', data.type === 'gif' ? 0 : 150)) return;
 
-        const messageType = data.type === 'image' ? 'image' : 'text';
+        const messageType = data.type === 'image' ? 'image' : (data.type === 'gif' ? 'gif' : 'text');
         if (messageType === 'image') {
             // Large base64 payloads get a stricter per-socket limit than ordinary text.
             if (!isSafeImageDataUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastImageAt', 2000)) return;
+        } else if (messageType === 'gif') {
+            if (!isSafeGiphyMediaUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastGifAt', 1000)) return;
         } else if (data.text.length > 4000) {
             return;
         }
@@ -377,7 +428,7 @@ io.on('connection', (socket) => {
             });
             if (history.length > 24) history.splice(0, history.length - 24);
             roomHistory.set(roomId, history);
-        } else if (data.text.length <= REPORT_IMAGE_MAX_DATA_URL_LENGTH) {
+        } else if (messageType === 'image' && data.text.length <= REPORT_IMAGE_MAX_DATA_URL_LENGTH) {
             // Keep only a tiny, bounded evidence window in memory; no media is persisted unless a report is submitted.
             const images = roomImages.get(roomId) || [];
             images.push({
