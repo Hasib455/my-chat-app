@@ -127,7 +127,7 @@ io.on('connection', (socket) => {
         if (!userQuery) {
             io.to(roomId).emit('receive-message', {
                 id: randomUUID(), sender: 'Promptly ✨', type: 'text',
-                text: 'I’m here! Add a question after @Promptly and I’ll jump in.'
+                text: 'I’m here! Add a question after @ai and I’ll jump in.'
             });
             return;
         }
