@@ -112,6 +112,13 @@
     }
     return card;
   }
+  function renderSummary(summary = {}) {
+    for (const status of ['pending', 'reviewed', 'dismissed', 'actioned']) {
+      const count = Number(summary[status]);
+      document.getElementById('count-' + status).textContent =
+        Number.isSafeInteger(count) && count >= 0 ? count.toLocaleString() : '—';
+    }
+  }
   function renderReports() {
     reportsEl.replaceChildren();
     const query = searchInput.value.trim().toLowerCase();
@@ -209,4 +216,7 @@
   document.getElementById('refresh').onclick = loadReports;
   document.getElementById('logout').onclick = lockDesk;
   if (token) showWorkspace();
+  window.setInterval(() => {
+    if (token && document.visibilityState === 'visible' && !workspace.classList.contains('hidden')) loadReports();
+  }, 60_000);
 })();

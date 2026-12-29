@@ -53,6 +53,12 @@ test('moderation schema stores reports and enforces evidence retention rules', a
         );
         assert.equal(reviewed.rows[0].status, 'reviewed');
         assert.equal(reviewed.rows[0].retained, true);
+        const summary = await pool.query(
+            'SELECT status, COUNT(*)::int AS count FROM moderation_reports GROUP BY status'
+        );
+        const summaryCounts = Object.fromEntries(summary.rows.map((row) => [row.status, row.count]));
+        assert.equal(summaryCounts.pending, 1);
+        assert.equal(summaryCounts.reviewed, 1);
 
         await pool.query(
             'UPDATE moderation_reports SET delete_after = NOW() - INTERVAL \'1 second\' WHERE id = $1',

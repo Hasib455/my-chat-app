@@ -4,6 +4,7 @@
   "description": "Promptly — meet someone new and start a conversation.",
   "main": "index.js",
   "scripts": {
+    "start": "node server.js",
     "test": "node --test"
   },
   "keywords": [],
