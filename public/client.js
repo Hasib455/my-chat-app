@@ -47,67 +47,65 @@ window.onblur = () => {
  * 2. REACTION SYSTEM (Floating Menu)
  */
 function showReactionMenu(e, msgElement) {
-    // Prevent multiple menus
-    const oldMenu = document.querySelector('.reaction-menu');
-    if (oldMenu) oldMenu.remove();
+    e.stopPropagation();
+    document.querySelectorAll('.reaction-menu').forEach(menu => menu.remove());
 
     const menu = document.createElement('div');
     menu.className = 'reaction-menu';
-    
-    // Explicit emoji list for reactions
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', 'React to message');
     const reactionEmojis = ['❤️', '🔥', '😂', '👍', '✨', '😮'];
-    
+
     reactionEmojis.forEach(emoji => {
-        const span = document.createElement('span');
-        span.innerText = emoji;
-        span.onclick = (ev) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'reaction-option';
+        button.textContent = emoji;
+        button.setAttribute('aria-label', `React with ${emoji}`);
+        button.onclick = (ev) => {
             ev.stopPropagation();
-            applyReaction(msgElement, emoji, false); // Local update
-            socket.emit('send-reaction', { emoji: emoji, messageId: msgElement.id }); // Sync to partner
+            applyReaction(msgElement, emoji, false);
+            socket.emit('send-reaction', { emoji, messageId: msgElement.id });
             menu.remove();
         };
-        menu.appendChild(span);
+        menu.appendChild(button);
     });
 
     document.body.appendChild(menu);
-
-    // Positioning logic (relative to the message clicked)
     const rect = msgElement.getBoundingClientRect();
-    menu.style.left = `${rect.left + (rect.width / 2) - 100}px`;
-    menu.style.top = `${window.scrollY + rect.top - 70}px`;
+    const menuWidth = menu.offsetWidth;
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - menuWidth / 2, window.innerWidth - menuWidth - 8));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${Math.max(8, rect.top - menu.offsetHeight - 10)}px`;
 
-    // Screen boundary check
-    if (parseInt(menu.style.left) < 10) menu.style.left = '10px';
-
-    // Click away to close menu
-    setTimeout(() => {
-        const closeHandler = () => {
-            if (menu) menu.remove();
-            window.removeEventListener('click', closeHandler);
-        };
-        window.addEventListener('click', closeHandler);
-    }, 50);
+    const closeHandler = (event) => {
+        if (!menu.contains(event.target)) {
+            menu.remove();
+            window.removeEventListener('pointerdown', closeHandler);
+        }
+    };
+    setTimeout(() => window.addEventListener('pointerdown', closeHandler), 0);
 }
 
 function applyReaction(el, emoji, fromPartner) {
+    if (!el || !el.isConnected) return;
     let container = el.querySelector('.reaction-container');
     if (!container) {
         container = document.createElement('div');
         container.className = 'reaction-container';
+        container.setAttribute('aria-label', 'Message reactions');
         el.appendChild(container);
     }
-    
+
     const reactorClass = fromPartner ? 'res-partner' : 'res-me';
     let badge = container.querySelector(`.${reactorClass}`);
-    
     if (!badge) {
         badge = document.createElement('span');
         badge.className = `reaction-badge ${reactorClass}`;
         container.appendChild(badge);
     }
-    badge.innerText = emoji;
+    badge.textContent = emoji;
 }
-
 /**
  * 3. MESSAGE RENDERING & SMART SCROLL
  */
@@ -115,7 +113,7 @@ function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
     const msgDiv = document.createElement('div');
     msgDiv.className = `msg ${side}`;
-    msgDiv.id = data.id; // Use the ID passed from the server
+    msgDiv.id = data.id || `message-${Date.now()}-${Math.random().toString(36).slice(2)}`; // Stable across both clients when supplied by the server
     
     // Generate Current Timestamp
     const now = new Date();
