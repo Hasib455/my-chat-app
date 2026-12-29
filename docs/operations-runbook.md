@@ -41,7 +41,7 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 4. Record a voice note, stop it manually, and confirm the microphone indicator turns off. Confirm the automatic 25-second stop also works.
 5. Start a video call, accept it on the other device, verify audio/video in both directions, then end it from each side. Confirm the button shows its calling/connected state and that the in-call status changes when media arrives.
 6. Test call decline, no answer, simultaneous requests, denied camera/microphone permission, a permission prompt left unanswered, and disconnect during setup. Each case should restore the Video button and release any acquired media tracks.
-7. Repeat the call test across different networks. Promptly currently uses public STUN servers but does not have a TURN relay configured; some restrictive NATs/firewalls may therefore prevent calls even when signaling is correct. The client should show a useful timeout/failure message rather than leaving a blank call panel.
+7. Repeat the call test across different networks. Promptly uses public STUN servers by default and supports optional short-lived TURN REST credentials. Until a TURN relay is provisioned and configured, some restrictive NATs/firewalls may still prevent calls even when signaling is correct.
 8. Test typing indicators and message reactions in both directions.
 9. Test the AI mention, room cooldown, usage cap, and private unlock.
 10. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
