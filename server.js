@@ -345,7 +345,7 @@ io.on('connection', (socket) => {
         const messageType = data.type === 'image' ? 'image' : 'text';
         if (messageType === 'image') {
             // Large base64 payloads get a stricter per-socket limit than ordinary text.
-            if (!allowRateLimitedEvent(socket.data, 'lastImageAt', 2000) || !isSafeImageDataUrl(data.text)) return;
+            if (!isSafeImageDataUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastImageAt', 2000)) return;
         } else if (data.text.length > 4000) {
             return;
         }
