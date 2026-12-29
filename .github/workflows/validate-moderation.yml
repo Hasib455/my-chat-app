@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - feat/reporting-moderation
+  pull_request:
+    branches:
+      - feat/ai-usage-guardrails
 
 permissions:
   contents: write
