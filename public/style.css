@@ -1,3 +1,7 @@
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+}
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 :root {
@@ -157,11 +161,11 @@ button { -webkit-tap-highlight-color: transparent; }
     display: flex; justify-content: center; gap: 8px; padding: 9px 16px;
     border-top: 1px solid var(--line); background: var(--panel-soft);
 }
-#emoji-bar span {
+#emoji-bar button {
     width: 34px; height: 34px; display: grid; place-items: center;
     border-radius: 11px; font-size: 1.15rem; cursor: pointer; transition: background .15s,transform .15s;
 }
-#emoji-bar span:hover { background: var(--panel-hover); transform: translateY(-2px); }
+#emoji-bar button:hover { background: var(--panel-hover); transform: translateY(-2px); }
 #input-area {
     display: flex; align-items: center; gap: 9px; padding: 14px 16px 17px;
     border-top: 1px solid var(--line); background: var(--panel);
@@ -217,7 +221,7 @@ button { -webkit-tap-highlight-color: transparent; }
     #msg-input { height: 42px; padding: 0 12px; font-size: .93rem; }
     #send-btn { height: 42px; padding: 0 14px; }
     #emoji-bar { gap: 4px; padding: 7px 8px; }
-    #emoji-bar span { width: 32px; height: 32px; }
+    #emoji-bar button { width: 32px; height: 32px; }
     #video-overlay { inset: 66px 0 70px; }
 }
 @media (prefers-reduced-motion: reduce) {
