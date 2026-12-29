@@ -35,6 +35,23 @@ test('moderation schema stores reports and enforces evidence retention rules', a
         assert.deepEqual(pending.rows[0].transcript, transcript);
         assert.deepEqual(pending.rows[0].images, images);
 
+        const reportList = await pool.query(
+            "SELECT id, jsonb_array_length(transcript)::int AS transcript_count, jsonb_array_length(images)::int AS image_count FROM moderation_reports WHERE status = $1 AND (reporter_name ILIKE $2 OR reported_name ILIKE $2 OR reason ILIKE $2 OR COALESCE(explanation, '') ILIKE $2 OR transcript::text ILIKE $2)",
+            ['pending', '%safe test message%']
+        );
+        assert.equal(reportList.rowCount, 1);
+        assert.equal(reportList.rows[0].transcript_count, 1);
+        assert.equal(reportList.rows[0].image_count, 1);
+        assert.equal(Object.hasOwn(reportList.rows[0], 'transcript'), false);
+        assert.equal(Object.hasOwn(reportList.rows[0], 'images'), false);
+
+        const evidence = await pool.query(
+            'SELECT transcript, images FROM moderation_reports WHERE id = $1',
+            [pendingId]
+        );
+        assert.deepEqual(evidence.rows[0].transcript, transcript);
+        assert.deepEqual(evidence.rows[0].images, images);
+
         await assert.rejects(
             pool.query(
                 'INSERT INTO moderation_reports (reporter_name, reported_name, reason) VALUES ($1, $2, $3)',
