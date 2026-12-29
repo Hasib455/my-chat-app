@@ -16,6 +16,21 @@ const ai = new GoogleGenAI({
     apiKey: process.env.GOOGLE_API_KEY // Ensure this variable name matches your .env file
 });
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    if (req.secure || forwardedProto === 'https') {
+        res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    }
+    if (req.path.startsWith('/api/moderation/')) {
+        res.setHeader('Cache-Control', 'no-store');
+    }
+    next();
+});
 app.use(express.json({ limit: '2kb' }));
 const server = http.createServer(app);
 
