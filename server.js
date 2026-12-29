@@ -75,6 +75,7 @@ const callRegistry = new CallRegistry(30_000);
 const AI_REQUEST_COOLDOWN_MS = 8_000;
 const AI_ROOM_LIMIT = 12;
 const AI_PROMPT_MAX_LENGTH = 1_200;
+const AI_REQUEST_TIMEOUT_MS = 30_000;
 const AI_UNLOCK_CODE = process.env.PROMPTLY_AI_UNLOCK_CODE || '';
 const MODERATION_ADMIN_KEY = process.env.PROMPTLY_MODERATION_ADMIN_KEY || '';
 const REPORT_REASONS = new Set(['harassment', 'threats', 'sexual_content', 'spam', 'impersonation', 'other']);
@@ -433,7 +434,11 @@ ${userQuery}`;
 
             const result = await ai.models.generateContent({
                 model: "gemini-3-flash-preview",
-                contents: prompt
+                contents: prompt,
+                config: {
+                    // A client-side deadline prevents a stalled provider request from locking the room forever.
+                    abortSignal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS)
+                }
             });
             const aiResponse = typeof result.text === 'string' && result.text.trim()
                 ? result.text.trim()
@@ -455,7 +460,9 @@ ${userQuery}`;
             if (rooms[socket.id] === roomId) {
                 const aiErrorMessage = error.message === 'Gemini is not configured on the server.'
                     ? 'The shared AI assistant is not configured right now. Your chat is still working.'
-                    : 'I’m having trouble reaching Gemini right now. Your chat is still working — try again in a moment.';
+                    : (error.name === 'TimeoutError' || error.name === 'AbortError'
+                        ? 'That AI response took too long. Your chat is still working — please try again.'
+                        : 'I’m having trouble reaching Gemini right now. Your chat is still working — try again in a moment.');
                 io.to(roomId).emit('receive-message', {
                     id: randomUUID(), sender: 'Promptly ✨', type: 'text',
                     text: aiErrorMessage
