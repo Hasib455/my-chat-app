@@ -320,14 +320,15 @@ function setCallUiState(state, message = '') {
     const label = button.querySelector('span');
     const labels = {
         idle: 'Video',
-        requesting: 'Calling…',
+        requesting: 'Cancel',
         ringing: 'Incoming…',
         connecting: 'Connecting…',
         connected: 'In call'
     };
-    button.disabled = state !== 'idle';
+    button.disabled = state !== 'idle' && state !== 'requesting';
     label.textContent = labels[state] || 'Video';
-    button.title = state === 'idle' ? 'Start a video call' : (message || labels[state]);
+    button.title = state === 'idle' ? 'Start a video call'
+        : (state === 'requesting' ? 'Cancel video call request' : (message || labels[state]));
     button.setAttribute('aria-label', button.title);
 
     const status = document.getElementById('call-status');
@@ -637,6 +638,11 @@ reportForm.onsubmit = (event) => {
 };
 
 document.getElementById('call-btn').onclick = () => {
+    if (callStatus === 'requesting') {
+        if (activeCallRequestId) socket.emit('cancel-call', { requestId: activeCallRequestId });
+        endCall(false);
+        return;
+    }
     if (callStatus !== 'idle') return;
     setCallUiState('requesting', 'Waiting for the other person to accept…');
     callRequestTimeout = setTimeout(() => {
