@@ -1,9 +1,9 @@
-name: Validate moderation branch
+name: Validate Promptly
 
 on:
   push:
     branches:
-      - feat/reporting-moderation-clean
+      - '**'
   pull_request:
     branches:
       - main
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: moderation-validation-${{ github.ref }}
+  group: promptly-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
