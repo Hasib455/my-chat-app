@@ -19,10 +19,16 @@ test('moderation schema stores reports and enforces evidence retention rules', a
         ['Test reporter', 'Test stranger', 'harassment', JSON.stringify(transcript)]
     );
     const pendingId = pending.rows[0].id;
+    const keepPending = await pool.query(
+        'INSERT INTO moderation_reports (reporter_name, reported_name, reason) VALUES ($1, $2, $3) RETURNING id, delete_after',
+        ['Second reporter', 'Second stranger', 'spam']
+    );
+    const keepPendingId = keepPending.rows[0].id;
 
     try {
         assert.equal(pending.rows[0].status, 'pending');
         assert.equal(pending.rows[0].delete_after, null);
+        assert.equal(keepPending.rows[0].delete_after, null);
         assert.deepEqual(pending.rows[0].transcript, transcript);
 
         await assert.rejects(
@@ -52,8 +58,13 @@ test('moderation schema stores reports and enforces evidence retention rules', a
             'DELETE FROM moderation_reports WHERE delete_after IS NOT NULL AND delete_after <= NOW() RETURNING id'
         );
         assert.ok(purged.rows.some((row) => row.id === pendingId));
+        const stillPending = await pool.query(
+            'SELECT id FROM moderation_reports WHERE id = $1 AND status = \'pending\' AND delete_after IS NULL',
+            [keepPendingId]
+        );
+        assert.equal(stillPending.rowCount, 1);
     } finally {
-        await pool.query('DELETE FROM moderation_reports WHERE id = $1', [pendingId]);
+        await pool.query('DELETE FROM moderation_reports WHERE id = ANY($1::uuid[])', [[pendingId, keepPendingId]]);
     }
 });
 
