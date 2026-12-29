@@ -119,7 +119,7 @@ app.get('/api/moderation/reports', async (req, res) => {
     try {
         const result = status === 'all'
             ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
-            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
+            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
         res.setHeader('Cache-Control', 'no-store');
         return res.json({ reports: result.rows });
     } catch (error) {
