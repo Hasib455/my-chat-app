@@ -1,7 +1,7 @@
 {
-  "name": "my-chat-app",
+  "name": "promptly",
   "version": "1.0.0",
-  "description": "",
+  "description": "Promptly — meet someone new and start a conversation.",
   "main": "index.js",
   "scripts": {
     "test": "node --test"
