@@ -40,6 +40,7 @@ let rooms = {};
 let users = {};
 const roomHistory = new Map();
 const roomAiUsage = new Map();
+const roomReportInFlight = new Set();
 const AI_REQUEST_COOLDOWN_MS = 8_000;
 const AI_ROOM_LIMIT = 12;
 const AI_PROMPT_MAX_LENGTH = 1_200;
@@ -57,12 +58,20 @@ const pool = process.env.DATABASE_URL
       })
     : null;
 
+const moderationSchemaReady = pool
+    ? pool.query(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'))
+        .then(() => {
+            console.log('Moderation database schema is ready.');
+            return true;
+        })
+        .catch((error) => {
+            console.error('Moderation database initialization failed:', error.message);
+            return false;
+        })
+    : Promise.resolve(false);
+
 if (pool) {
     pool.on('error', (error) => console.error('Neon pool error:', error.message));
-    const schemaPath = path.join(__dirname, 'db', 'schema.sql');
-    pool.query(fs.readFileSync(schemaPath, 'utf8'))
-        .then(() => console.log('Moderation database schema is ready.'))
-        .catch((error) => console.error('Moderation database initialization failed:', error.message));
 
     const purgeReviewedReports = () => pool.query(
         'DELETE FROM moderation_reports WHERE delete_after IS NOT NULL AND delete_after <= NOW()'
@@ -78,7 +87,7 @@ if (pool) {
 
 function hasAdminAccess(req) {
     const supplied = typeof req.headers.authorization === 'string'
-        ? req.headers.authorization.replace(/^Bearer\\s+/i, '')
+        ? req.headers.authorization.replace(/^Bearer\s+/i, '')
         : '';
     if (!MODERATION_ADMIN_KEY || !supplied || supplied.length > 512) return false;
     const expected = Buffer.from(MODERATION_ADMIN_KEY);
@@ -88,7 +97,7 @@ function hasAdminAccess(req) {
 
 app.get('/api/moderation/reports', async (req, res) => {
     if (!hasAdminAccess(req)) return res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
-    if (!pool) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
     const status = typeof req.query.status === 'string' ? req.query.status : 'pending';
     const allowedStatuses = new Set(['pending', 'reviewed', 'dismissed', 'actioned', 'all']);
     if (!allowedStatuses.has(status)) return res.status(400).json({ error: 'Invalid report status.' });
@@ -106,7 +115,7 @@ app.get('/api/moderation/reports', async (req, res) => {
 
 app.patch('/api/moderation/reports/:id/status', async (req, res) => {
     if (!hasAdminAccess(req)) return res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
-    if (!pool) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
     const { status } = req.body || {};
     if (!['reviewed', 'dismissed', 'actioned'].includes(status)) {
         return res.status(400).json({ error: 'Choose a valid review outcome.' });
@@ -331,10 +340,10 @@ ${userQuery}`;
         if (!roomId || !data || typeof data !== 'object') {
             return reply({ ok: false, message: 'There is no active chat to report.' });
         }
-        if (!pool) {
+        if (!pool || !(await moderationSchemaReady)) {
             return reply({ ok: false, message: 'Reports are temporarily unavailable. Please try again later.' });
         }
-        if (socket.data.reportSubmitted) {
+        if (socket.data.reportSubmitted || roomReportInFlight.has(roomId)) {
             return reply({ ok: false, message: 'A report has already been submitted from this chat.' });
         }
 
@@ -359,6 +368,7 @@ ${userQuery}`;
                 createdAt: entry.createdAt || new Date().toISOString()
             }));
 
+        roomReportInFlight.add(roomId);
         try {
             const result = await pool.query(
                 'INSERT INTO moderation_reports (reporter_name, reported_name, reason, explanation, transcript) VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING id',
@@ -381,8 +391,10 @@ ${userQuery}`;
             }
             roomHistory.delete(roomId);
             roomAiUsage.delete(roomId);
+            roomReportInFlight.delete(roomId);
             console.log(`Moderation report ${result.rows[0].id} submitted.`);
         } catch (error) {
+            roomReportInFlight.delete(roomId);
             console.error('Report submission failed:', error.message);
             reply({ ok: false, message: 'We could not submit your report. Your chat is still open; please try again.' });
         }
