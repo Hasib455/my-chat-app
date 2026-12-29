@@ -50,7 +50,7 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 ## Launch-readiness items
 
 - Promptly currently requires an adult (18+) confirmation before matchmaking. The server independently checks the confirmation flag; this is a self-attestation, not identity or age verification.
-- Review `/privacy.html`, `/terms.html`, and `/safety.html` before launch. The operator contact, governing law, data-controller details, provider agreements and final legal review remain to be completed.
+- Review `/privacy.html`, `/terms.html`, and `/safety.html` before launch. The operator contact, governing law, data-controller details, provider agreements and final legal review remain to be completed. These draft pages use `noindex` until that work is complete; switch them to indexable only after approval.
 - TURN is optional. Configure `PROMPTLY_TURN_URLS` and `PROMPTLY_TURN_SHARED_SECRET` only after a TURN REST-compatible relay is provisioned. See `docs/turn-setup.md`.
 - Test real devices, camera/microphone permissions, mobile data vs Wi-Fi, report submission with images, and moderator sign-in before promoting the service.
 
