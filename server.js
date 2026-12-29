@@ -175,7 +175,7 @@ io.on('connection', (socket) => {
             return;
         }
         const now = Date.now();
-        const waitMs = AI_REQUEST_COOLDOWN_MS - (now - (socket.data.aiLastRequestAt || 0));
+        const waitMs = AI_REQUEST_COOLDOWN_MS - (now - (usage.lastRequestAt || 0));
         if (!usage.bypassEnabled && waitMs > 0) {
             sendAiNotice(`One sec! You can ask me again in ${Math.ceil(waitMs / 1000)} seconds.`);
             return;
@@ -185,7 +185,6 @@ io.on('connection', (socket) => {
         usage.inFlight = true;
         usage.lastRequestAt = now;
         roomAiUsage.set(roomId, usage);
-        socket.data.aiLastRequestAt = now;
 
         io.to(roomId).emit('ai-thinking');
         try {
