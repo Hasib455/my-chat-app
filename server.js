@@ -403,8 +403,8 @@ io.on('connection', (socket) => {
      */
     socket.on('send-message', async (data) => {
         const roomId = rooms[socket.id];
-        if (!allowRateLimitedEvent(socket.data, 'lastMessageAt', 150)) return;
         if (!roomId || !data || typeof data.text !== 'string') return;
+        if (!allowRateLimitedEvent(socket.data, 'lastMessageAt', data.type === 'gif' ? 0 : 150)) return;
 
         const messageType = data.type === 'image' ? 'image' : (data.type === 'gif' ? 'gif' : 'text');
         if (messageType === 'image') {
