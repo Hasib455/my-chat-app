@@ -6,6 +6,8 @@
   const loginError = document.getElementById('login-error');
   const reportsEl = document.getElementById('reports');
   const loadStatus = document.getElementById('load-status');
+  const searchInput = document.getElementById('report-search');
+  let reportsCache = [];
   let token = sessionStorage.getItem('promptly-moderation-key') || '';
   let filter = 'pending';
 
@@ -88,22 +90,40 @@
     }
     return card;
   }
+  function renderReports() {
+    reportsEl.replaceChildren();
+    const query = searchInput.value.trim().toLowerCase();
+    const visible = reportsCache.filter((report) => {
+      if (!query) return true;
+      const transcriptText = Array.isArray(report.transcript)
+        ? report.transcript.map((entry) => (entry.sender || '') + ' ' + (entry.text || '')).join(' ')
+        : '';
+      return [
+        report.reported_name, report.reporter_name, report.reason,
+        report.explanation, report.status, transcriptText
+      ].filter(Boolean).join(' ').toLowerCase().includes(query);
+    });
+    loadStatus.textContent = query
+      ? visible.length + ' of ' + reportsCache.length + ' reports'
+      : reportsCache.length + (reportsCache.length === 1 ? ' report' : ' reports');
+    if (!visible.length) {
+      const empty = make('div', 'panel empty');
+      empty.append(make('strong', '', query ? 'No matching reports' : (filter === 'pending' ? 'All clear for now' : 'Nothing here yet')));
+      empty.append(make('span', '', query ? 'Try another name, reason, or phrase.' : (filter === 'pending' ? 'New reports will appear here when someone submits one.' : 'No reports match this filter.')));
+      reportsEl.append(empty);
+      return;
+    }
+    visible.forEach((report) => reportsEl.append(renderReport(report)));
+  }
   async function loadReports() {
     reportsEl.replaceChildren();
     loadStatus.textContent = 'Loading…';
     try {
       const data = await api('/api/moderation/reports?status=' + encodeURIComponent(filter));
-      const reports = Array.isArray(data.reports) ? data.reports : [];
-      loadStatus.textContent = reports.length + (reports.length === 1 ? ' report' : ' reports');
-      if (!reports.length) {
-        const empty = make('div', 'panel empty');
-        empty.append(make('strong', '', filter === 'pending' ? 'All clear for now' : 'Nothing here yet'));
-        empty.append(make('span', '', filter === 'pending' ? 'New reports will appear here when someone submits one.' : 'No reports match this filter.'));
-        reportsEl.append(empty);
-        return;
-      }
-      reports.forEach((report) => reportsEl.append(renderReport(report)));
+      reportsCache = Array.isArray(data.reports) ? data.reports : [];
+      renderReports();
     } catch (error) {
+      reportsCache = [];
       loadStatus.textContent = '';
       if (/401|access/i.test(error.message)) lockDesk();
       const empty = make('div', 'panel empty');
@@ -132,7 +152,10 @@
     keyInput.value = '';
     loginError.textContent = '';
     reportsEl.replaceChildren();
+    reportsCache = [];
+    searchInput.value = '';
   }
+  searchInput.addEventListener('input', renderReports);
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     token = keyInput.value.trim();
