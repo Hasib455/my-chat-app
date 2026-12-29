@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS moderation_reports (
     ),
     explanation VARCHAR(1000),
     transcript JSONB NOT NULL DEFAULT '[]'::jsonb,
+    images JSONB NOT NULL DEFAULT '[]'::jsonb,
     status VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (
         status IN ('pending', 'reviewed', 'dismissed', 'actioned')
     ),
@@ -17,8 +18,15 @@ CREATE TABLE IF NOT EXISTS moderation_reports (
         (reason = 'other' AND length(trim(COALESCE(explanation, ''))) > 0)
         OR reason <> 'other'
     ),
-    CHECK (jsonb_typeof(transcript) = 'array')
+    CHECK (jsonb_typeof(transcript) = 'array'),
+    CHECK (jsonb_typeof(images) = 'array')
 );
+
+ALTER TABLE moderation_reports
+    ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+COMMENT ON COLUMN moderation_reports.images IS
+    'Up to three recent, bounded image data URLs captured only when a user explicitly submits a report.';
 
 CREATE INDEX IF NOT EXISTS moderation_reports_status_created_idx
     ON moderation_reports (status, created_at DESC);
@@ -28,4 +36,4 @@ CREATE INDEX IF NOT EXISTS moderation_reports_delete_after_idx
     WHERE delete_after IS NOT NULL;
 
 COMMENT ON TABLE moderation_reports IS
-    'Stores only user-submitted moderation reports and the recent text-only conversation evidence attached at submission. Unreported chats, images, and voice recordings are not stored.';
+    'Stores only user-submitted moderation reports and bounded recent text/image evidence attached at submission. Unreported chats and voice recordings are not stored.';
