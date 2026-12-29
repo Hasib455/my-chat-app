@@ -8,7 +8,7 @@
 
 `/healthz` intentionally checks whether the Node process can answer HTTP requests. It does not depend on Neon, so an optional moderation-database outage does not make the core chat appear dead. A successful response is plain-text `200 ok`.
 
-The Render service's health-check path is currently not configured. If you choose to enable Render health checks, set the web service health-check path to `/healthz` in the Render service settings. This is a service setting and should be reviewed before changing production configuration.
+The Render service health-check path is configured as `/healthz`.
 
 ## Before merging a release
 
@@ -27,7 +27,7 @@ Render auto-deploys commits pushed to `main`; do not trigger a second manual dep
 - The dashboard keeps the key in the browser's session storage only. Lock the dashboard when finished, especially on a shared device.
 - A report is stored only after a user explicitly submits it.
 - A submitted report ends the active chat for both participants.
-- The captured transcript is limited to the most recent 24 text messages. Images and voice notes are excluded.
+- The captured transcript is limited to the most recent 24 text messages. Up to three recent shared images are also attached when each fits the evidence size limit. Voice notes are excluded.
 - Reports remain pending until reviewed. When a report is marked reviewed, dismissed, or actioned, it is scheduled for deletion after seven days.
 - Do not copy report transcripts into email notifications or unrelated systems.
 
@@ -44,7 +44,7 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 7. Test typing indicators and message reactions in both directions.
 8. Test the AI mention, room cooldown, usage cap, and private unlock.
 9. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
-10. Confirm the report's transcript contains text only and that the dashboard search and filters work.
+10. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
 
 ## Current operational boundaries
 
