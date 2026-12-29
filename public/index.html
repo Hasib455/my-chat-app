@@ -7,7 +7,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="stylesheet" href="style.css?v=promptly-refresh-1">
+    <link rel="stylesheet" href="style.css?v=chat-reliability-1">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Toggle colour theme" title="Toggle theme">☀️</button>
@@ -17,6 +17,8 @@
         <input type="text" id="name-input" placeholder="Your name" maxlength="32" autocomplete="nickname" aria-label="Your name">
         <input type="text" id="interests-input" placeholder="Interests (comma separated)" maxlength="160" aria-label="Your interests">
         <button id="start-btn" type="button">Find a stranger <span aria-hidden="true">→</span></button>
+        <div id="search-status" role="status" aria-live="polite"></div>
+        <button id="cancel-search-btn" type="button" hidden>Cancel search</button>
     </main>
 
     <main id="chat-container" style="display: none;">
@@ -52,6 +54,6 @@
     </main>
 
     <script src="/socket.io/socket.io.js"></script>
-    <script src="client.js?v=promptly-refresh-1"></script>
+    <script src="client.js?v=chat-reliability-1"></script>
 </body>
 </html>
