@@ -15,9 +15,9 @@ const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { GoogleGenAI } = require("@google/genai");
 
-const ai = new GoogleGenAI({ 
-    apiKey: process.env.GOOGLE_API_KEY // Ensure this variable name matches your .env file
-});
+const { createOptionalAiClient } = require('./lib/optional-ai-client');
+// AI is optional: a missing key must never prevent the core chat service from starting.
+const ai = createOptionalAiClient(process.env.GOOGLE_API_KEY, GoogleGenAI);
 const app = express();
 app.disable('x-powered-by');
 // Render terminates TLS at one trusted reverse proxy; use its client IP for abuse controls.
@@ -413,7 +413,7 @@ io.on('connection', (socket) => {
 
         io.to(roomId).emit('ai-thinking');
         try {
-            if (!process.env.GOOGLE_API_KEY) throw new Error('Gemini is not configured on the server.');
+            if (!ai) throw new Error('Gemini is not configured on the server.');
             const historyText = (roomHistory.get(roomId) || []).slice(-12)
                 .map(item => `${item.sender}: ${item.text}`).join('\n').slice(-9000);
             const prompt = `You are Promptly, a friendly, witty AI participant in a live two-person chat.
