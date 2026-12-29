@@ -189,6 +189,8 @@
     visible.forEach((report) => reportsEl.append(renderReport(report)));
   }
   async function loadReports() {
+    clearTimeout(searchTimer);
+    searchTimer = null;
     const requestId = ++reportsRequestId;
     reportsEl.replaceChildren();
     loadStatus.textContent = 'Loading…';
