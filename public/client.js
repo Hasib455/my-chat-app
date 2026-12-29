@@ -522,6 +522,10 @@ socket.on('receive-reaction', (data) => {
     }
 });
 
+socket.on('ai-unlock-result', (result) => {
+    addMessage({ id: `ai-unlock-${Date.now()}`, sender: 'Promptly ✨', type: 'text', text: result.message });
+});
+
 socket.on('ai-thinking', () => {
     typingDiv.innerText = 'Promptly is thinking…';
     clearTimeout(typingTimeout);
