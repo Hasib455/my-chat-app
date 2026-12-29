@@ -106,6 +106,79 @@ function applyReaction(el, emoji, fromPartner) {
     }
     badge.textContent = emoji;
 }
+
+/** Render a small, safe Markdown subset. Raw HTML is never interpreted. */
+function appendInlineMarkdown(parent, source) {
+    const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+    let cursor = 0;
+    for (const match of source.matchAll(pattern)) {
+        if (match.index > cursor) parent.appendChild(document.createTextNode(source.slice(cursor, match.index)));
+        const token = match[0];
+        let node;
+        if (token.startsWith('**')) { node = document.createElement('strong'); node.textContent = token.slice(2, -2); }
+        else if (token.startsWith('~~')) { node = document.createElement('del'); node.textContent = token.slice(2, -2); }
+        else if (token.startsWith('*')) { node = document.createElement('em'); node.textContent = token.slice(1, -1); }
+        else if (token.startsWith('`')) { node = document.createElement('code'); node.textContent = token.slice(1, -1); }
+        else {
+            const parts = token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+            node = document.createElement('a');
+            node.textContent = parts[1];
+            node.href = parts[2];
+            node.target = '_blank';
+            node.rel = 'noopener noreferrer';
+        }
+        parent.appendChild(node);
+        cursor = match.index + token.length;
+    }
+    if (cursor < source.length) parent.appendChild(document.createTextNode(source.slice(cursor)));
+}
+function renderMarkdown(container, source) {
+    const lines = String(source || '').replace(/\r\n?/g, '\n').split('\n');
+    let paragraph = [];
+    let list = null;
+    let codeLines = [];
+    let inCode = false;
+    const flushParagraph = () => {
+        if (!paragraph.length) return;
+        const p = document.createElement('p');
+        paragraph.forEach((line, i) => { if (i) p.appendChild(document.createElement('br')); appendInlineMarkdown(p, line); });
+        container.appendChild(p); paragraph = [];
+    };
+    const closeList = () => { if (list) { container.appendChild(list); list = null; } };
+    for (const line of lines) {
+        if (line.trim().startsWith('```')) {
+            flushParagraph(); closeList();
+            if (inCode) {
+                const pre = document.createElement('pre'); const code = document.createElement('code');
+                code.textContent = codeLines.join('\n'); pre.appendChild(code); container.appendChild(pre);
+                codeLines = []; inCode = false;
+            } else inCode = true;
+            continue;
+        }
+        if (inCode) { codeLines.push(line); continue; }
+        const heading = line.match(/^(#{1,3})\s+(.+)$/);
+        const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+        const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+        if (!line.trim()) { flushParagraph(); closeList(); continue; }
+        if (heading) {
+            flushParagraph(); closeList();
+            const h = document.createElement('h' + heading[1].length); appendInlineMarkdown(h, heading[2]); container.appendChild(h);
+        } else if (bullet || numbered) {
+            flushParagraph();
+            const type = bullet ? 'ul' : 'ol';
+            if (!list || list.tagName.toLowerCase() !== type) { closeList(); list = document.createElement(type); }
+            const li = document.createElement('li'); appendInlineMarkdown(li, (bullet || numbered)[1]); list.appendChild(li);
+        } else {
+            closeList(); paragraph.push(line);
+        }
+    }
+    if (inCode) {
+        const pre = document.createElement('pre'); const code = document.createElement('code');
+        code.textContent = codeLines.join('\n'); pre.appendChild(code); container.appendChild(pre);
+    }
+    flushParagraph(); closeList();
+}
+
 /**
  * 3. MESSAGE RENDERING & SMART SCROLL
  */
@@ -150,7 +223,8 @@ function addMessage(data) {
         }
     } else {
         const messageText = document.createElement('div');
-        messageText.textContent = typeof data.text === 'string' ? data.text : '';
+        renderMarkdown(messageText, typeof data.text === 'string' ? data.text : '');
+        messageText.className = 'message-content';
         msgDiv.appendChild(messageText);
         chatHistory.push(`${data.sender} [${timeStr}]: ${messageText.textContent}`);
     }
@@ -347,8 +421,48 @@ startBtn.onclick = () => {
 };
 
 // Typing indicator emission
+const aiMentionMenu = document.getElementById('ai-mention-menu');
+let aiMentionOpen = false;
+function hideAiMentionMenu() {
+    aiMentionMenu.hidden = true;
+    aiMentionOpen = false;
+    msgInput.setAttribute('aria-expanded', 'false');
+}
+function insertAiMention() {
+    const value = msgInput.value;
+    const match = value.match(/(^|\\s)@[^\\s]*$/);
+    const prefix = match ? value.slice(0, match.index + match[1].length) : value;
+    msgInput.value = prefix + '@ai ';
+    hideAiMentionMenu();
+    msgInput.focus();
+    msgInput.setSelectionRange(msgInput.value.length, msgInput.value.length);
+}
+function updateAiMentionMenu() {
+    const match = msgInput.value.match(/(^|\\s)@([\\w]*)$/);
+    const query = match ? match[2].toLowerCase() : null;
+    const shouldShow = query !== null && ('ai'.startsWith(query) || 'promptly'.startsWith(query));
+    aiMentionMenu.hidden = !shouldShow;
+    aiMentionOpen = shouldShow;
+    msgInput.setAttribute('aria-expanded', String(shouldShow));
+}
+aiMentionMenu.addEventListener('click', (event) => {
+    if (event.target.closest('[data-ai-mention]')) insertAiMention();
+});
+document.addEventListener('pointerdown', (event) => {
+    if (!aiMentionMenu.contains(event.target) && event.target !== msgInput) hideAiMentionMenu();
+});
 msgInput.oninput = () => {
     socket.emit('typing');
+    updateAiMentionMenu();
+};
+msgInput.onkeydown = (event) => {
+    if (aiMentionOpen && (event.key === 'Enter' || event.key === 'Tab' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        insertAiMention();
+        return;
+    }
+    if (event.key === 'Escape' && aiMentionOpen) { hideAiMentionMenu(); return; }
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); attemptSendMessage(); }
 };
 
 const attemptSendMessage = () => {
@@ -360,7 +474,7 @@ const attemptSendMessage = () => {
 };
 
 document.getElementById('send-btn').onclick = attemptSendMessage;
-msgInput.onkeypress = (e) => { if (e.key === 'Enter') attemptSendMessage(); };
+
 
 /**
  * 7. SOCKET LISTENERS
