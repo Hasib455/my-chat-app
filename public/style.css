@@ -223,3 +223,27 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Rich AI replies */
+.message-content > :first-child { margin-top: 0; }
+.message-content > :last-child { margin-bottom: 0; }
+.message-content p { margin: .35em 0; }
+.message-content h1,.message-content h2,.message-content h3 { margin: .65em 0 .3em; line-height: 1.25; font-family: 'Space Grotesk',sans-serif; }
+.message-content h1 { font-size: 1.25rem; }
+.message-content h2 { font-size: 1.12rem; }
+.message-content h3 { font-size: 1rem; }
+.message-content ul,.message-content ol { margin: .4em 0; padding-left: 1.45em; }
+.message-content li { margin: .18em 0; }
+.message-content pre { overflow-x: auto; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.24); }
+.message-content code { padding: .08em .3em; border-radius: 5px; background: rgba(0,0,0,.2); font-family: ui-monospace,monospace; font-size: .9em; }
+.message-content pre code { padding: 0; background: transparent; }
+.message-content a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+#input-area { position: relative; }
+#ai-mention-menu { position: absolute; z-index: 30; left: 62px; bottom: calc(100% - 5px); width: min(290px, calc(100vw - 32px)); padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: 0 16px 42px rgba(0,0,0,.32); backdrop-filter: blur(22px); }
+#ai-mention-menu[hidden] { display: none; }
+#ai-mention-menu button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; border-radius: 11px; color: var(--text); text-align: left; background: transparent; cursor: pointer; }
+#ai-mention-menu button:hover { background: var(--panel-hover); }
+.mention-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: white; background: linear-gradient(135deg,var(--accent-strong),#a16de8); }
+.mention-copy { flex: 1; display: grid; gap: 2px; }
+.mention-copy small { color: var(--muted); font-size: .72rem; }
+#ai-mention-menu kbd { padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: .72rem; }
