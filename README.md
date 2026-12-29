@@ -38,7 +38,7 @@ Configure these in the hosting provider, not in source control:
 | `PROMPTLY_MODERATION_ADMIN_KEY` | Recommended with database | Private Safety Desk access |
 | `PROMPTLY_TURN_URLS` | Optional | Comma-separated TURN/TURNS relay URLs |
 | `PROMPTLY_TURN_SHARED_SECRET` | Optional | Coturn TURN REST shared secret; never exposed to browsers |
-| `GIPHY_API_KEY` | Optional | GIPHY API key for searchable GIFs; stored server-side only |
+| `GIPHY_API_KEY` | Optional | GIPHY API key for searchable GIFs; stored server-side only (beta keys have a limited request quota) |
 
 Generate a moderation key locally with `openssl rand -hex 32`. Never paste secrets into issues, commits, screenshots, or chat messages.
 
