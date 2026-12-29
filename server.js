@@ -453,9 +453,12 @@ ${userQuery}`;
         } catch (error) {
             console.error("Gemini assistant error:", error.message);
             if (rooms[socket.id] === roomId) {
+                const aiErrorMessage = error.message === 'Gemini is not configured on the server.'
+                    ? 'The shared AI assistant is not configured right now. Your chat is still working.'
+                    : 'I’m having trouble reaching Gemini right now. Your chat is still working — try again in a moment.';
                 io.to(roomId).emit('receive-message', {
                     id: randomUUID(), sender: 'Promptly ✨', type: 'text',
-                    text: 'I’m having trouble reaching Gemini right now. Your chat is still working — try again in a moment.'
+                    text: aiErrorMessage
                 });
             }
         } finally {
