@@ -11,6 +11,8 @@ const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('./lib/moderation-validation');
 const { allowRateLimitedEvent } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
+const { buildRtcIceServers } = require('./lib/rtc-config');
+const { createRateLimiter } = require('./lib/http-rate-limit');
 const { GoogleGenAI } = require("@google/genai");
 
 const ai = new GoogleGenAI({ 
@@ -18,11 +20,29 @@ const ai = new GoogleGenAI({
 });
 const app = express();
 app.disable('x-powered-by');
+// Render terminates TLS at one trusted reverse proxy; use its client IP for abuse controls.
+app.set('trust proxy', 1);
 app.use(securityHeaders);
 app.use(express.json({ limit: '2kb' }));
 
 // Lightweight platform health check: chat remains healthy even if optional report storage is offline.
 app.get('/healthz', (_req, res) => res.status(200).type('text/plain').send('ok'));
+
+// TURN REST credentials are short-lived and generated server-side; the shared secret never reaches browsers.
+app.get('/api/rtc-config', createRateLimiter({
+    limit: 20,
+    windowMs: 60 * 1000,
+    message: 'Too many connection configuration requests. Please wait a moment.'
+}), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+        iceServers: buildRtcIceServers({
+            turnUrls: process.env.PROMPTLY_TURN_URLS || '',
+            sharedSecret: process.env.PROMPTLY_TURN_SHARED_SECRET || '',
+            ttlSeconds: 600
+        })
+    });
+});
 const server = http.createServer(app);
 
 /** 
@@ -112,16 +132,64 @@ function hasAdminAccess(req) {
     return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+const moderationAuthFailures = new Map();
+let authFailureCleanupCounter = 0;
+
+function authorizeModerationRequest(req, res) {
+    const key = String(req.ip || req.socket?.remoteAddress || 'unknown');
+    const now = Date.now();
+    let failure = moderationAuthFailures.get(key);
+    if (failure && failure.resetAt <= now) {
+        moderationAuthFailures.delete(key);
+        failure = null;
+    }
+    if (failure && failure.count >= 8) {
+        const retryAfterSeconds = Math.max(1, Math.ceil((failure.resetAt - now) / 1000));
+        res.setHeader('Retry-After', String(retryAfterSeconds));
+        res.status(429).json({ error: 'Too many unsuccessful sign-in attempts. Try again later.', retryAfterSeconds });
+        return false;
+    }
+
+    if (!hasAdminAccess(req)) {
+        if (!failure) {
+            failure = { count: 0, resetAt: now + 15 * 60 * 1000 };
+            moderationAuthFailures.set(key, failure);
+        }
+        failure.count += 1;
+        authFailureCleanupCounter += 1;
+        if (authFailureCleanupCounter >= 100) {
+            authFailureCleanupCounter = 0;
+            for (const [ip, entry] of moderationAuthFailures) {
+                if (entry.resetAt <= now) moderationAuthFailures.delete(ip);
+            }
+            while (moderationAuthFailures.size > 10_000) {
+                moderationAuthFailures.delete(moderationAuthFailures.keys().next().value);
+            }
+        }
+        res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
+        return false;
+    }
+
+    moderationAuthFailures.delete(key);
+    return true;
+}
+
+app.use('/api/moderation', createRateLimiter({
+    limit: 120,
+    windowMs: 15 * 60 * 1000,
+    message: 'Too many moderation requests. Please wait before trying again.'
+}));
+
 app.get('/api/moderation/reports', async (req, res) => {
-    if (!hasAdminAccess(req)) return res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
+    if (!authorizeModerationRequest(req, res)) return;
     if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
     const status = typeof req.query.status === 'string' ? req.query.status : 'pending';
     const allowedStatuses = new Set(['pending', 'reviewed', 'dismissed', 'actioned', 'all']);
     if (!allowedStatuses.has(status)) return res.status(400).json({ error: 'Invalid report status.' });
     try {
         const result = status === 'all'
-            ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
-            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
+            ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, jsonb_array_length(images)::int AS image_count, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
+            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, jsonb_array_length(images)::int AS image_count, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
         const summaryResult = await pool.query(
             "SELECT status, COUNT(*)::int AS count FROM moderation_reports GROUP BY status"
         );
@@ -135,8 +203,26 @@ app.get('/api/moderation/reports', async (req, res) => {
     }
 });
 
+app.get('/api/moderation/reports/:id/evidence', async (req, res) => {
+    if (!authorizeModerationRequest(req, res)) return;
+    if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    if (!isValidReportId(req.params.id)) return res.status(400).json({ error: 'Invalid report ID.' });
+    try {
+        const result = await pool.query(
+            'SELECT images FROM moderation_reports WHERE id = $1',
+            [req.params.id]
+        );
+        if (!result.rowCount) return res.status(404).json({ error: 'Report not found.' });
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ images: result.rows[0].images || [] });
+    } catch (error) {
+        console.error('Moderation evidence retrieval failed:', error.message);
+        return res.status(500).json({ error: 'Could not load image evidence.' });
+    }
+});
+
 app.patch('/api/moderation/reports/:id/status', async (req, res) => {
-    if (!hasAdminAccess(req)) return res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
+    if (!authorizeModerationRequest(req, res)) return;
     if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
     if (!isValidReportId(req.params.id)) {
         return res.status(400).json({ error: 'Invalid report ID.' });
@@ -159,13 +245,17 @@ app.patch('/api/moderation/reports/:id/status', async (req, res) => {
 });
 
 io.on('connection', (socket) => {
-    console.log('A user connected:', socket.id);
+    console.log('Realtime client connected.');
 
     /**
      * FEATURE: Interest-Based Matching
      */
     socket.on('find-partner', (data) => {
         if (rooms[socket.id] || !allowRateLimitedEvent(socket.data, 'lastFindPartnerAt', 1000)) return;
+        if (data?.adultConfirmed !== true) {
+            socket.emit('match-error', { message: 'Promptly is intended for adults aged 18 and over.' });
+            return;
+        }
         const profile = normalizeMatchProfile(data);
         if (!profile) return;
         // Keep public profile fields bounded and normalized before matchmaking.
@@ -210,7 +300,7 @@ io.on('connection', (socket) => {
                 sharedInterests: shared 
             });
             
-            console.log(`Matched: ${users[socket.id]} and ${users[partner.id]}`);
+            console.log('A new chat room was matched.');
         } else {
             // No match yet, add to queue
             const alreadyWaiting = waitingUsers.find(u => u.id === socket.id);
@@ -568,7 +658,7 @@ ${userQuery}`;
         delete users[socket.id];
         delete rooms[socket.id];
         
-        console.log('User disconnected:', socket.id);
+        console.log('Realtime client disconnected.');
     });
 });
 

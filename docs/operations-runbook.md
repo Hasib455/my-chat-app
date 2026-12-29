@@ -41,11 +41,18 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 4. Record a voice note, stop it manually, and confirm the microphone indicator turns off. Confirm the automatic 25-second stop also works.
 5. Start a video call, accept it on the other device, verify audio/video in both directions, then end it from each side. Confirm the button shows its calling/connected state and that the in-call status changes when media arrives.
 6. Test call decline, no answer, simultaneous requests, denied camera/microphone permission, a permission prompt left unanswered, and disconnect during setup. Each case should restore the Video button and release any acquired media tracks.
-7. Repeat the call test across different networks. Promptly currently uses public STUN servers but does not have a TURN relay configured; some restrictive NATs/firewalls may therefore prevent calls even when signaling is correct. The client should show a useful timeout/failure message rather than leaving a blank call panel.
+7. Repeat the call test across different networks. Promptly uses public STUN servers by default and supports optional short-lived TURN REST credentials. Until a TURN relay is provisioned and configured, some restrictive NATs/firewalls may still prevent calls even when signaling is correct.
 8. Test typing indicators and message reactions in both directions.
 9. Test the AI mention, room cooldown, usage cap, and private unlock.
 10. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
 11. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
+
+## Launch-readiness items
+
+- Promptly currently requires an adult (18+) confirmation before matchmaking. The server independently checks the confirmation flag; this is a self-attestation, not identity or age verification.
+- Review `/privacy.html`, `/terms.html`, and `/safety.html` before launch. The operator contact, governing law, data-controller details, provider agreements and final legal review remain to be completed.
+- TURN is optional. Configure `PROMPTLY_TURN_URLS` and `PROMPTLY_TURN_SHARED_SECRET` only after a TURN REST-compatible relay is provisioned. See `docs/turn-setup.md`.
+- Test real devices, camera/microphone permissions, mobile data vs Wi-Fi, report submission with images, and moderator sign-in before promoting the service.
 
 ## Current operational boundaries
 

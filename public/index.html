@@ -7,7 +7,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="style.css?v=promptly-video-1">
+    <link rel="stylesheet" href="style.css?v=promptly-resilience-1">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Toggle colour theme" title="Toggle theme">☀️</button>
@@ -17,7 +17,9 @@
         <p class="setup-intro">Meet someone new. Start with a shared interest, or let a random connection surprise you.</p>
         <input type="text" id="name-input" placeholder="Your name" maxlength="32" autocomplete="nickname" aria-label="Your name">
         <input type="text" id="interests-input" placeholder="Interests (comma separated)" maxlength="160" aria-label="Your interests">
+        <label class="age-confirm"><input id="age-confirmation" type="checkbox"> <span>I confirm that I am 18 years of age or older.</span></label>
         <button id="start-btn" type="button">Find a stranger <span aria-hidden="true">→</span></button>
+        <nav class="legal-links" aria-label="Policies"><a href="/safety.html">Safety</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav>
         <p class="setup-note"><span aria-hidden="true">✦</span> No account needed · Choose a name · Leave whenever you like</p>
     </main>
 
@@ -31,6 +33,10 @@
                 <button id="leave-btn" type="button" title="Leave chat" aria-label="Leave chat">×</button>
             </nav>
         </header>
+        <section id="connection-banner" role="status" aria-live="polite" hidden>
+            <span id="connection-message">Connection interrupted. Reconnecting…</span>
+            <button id="connection-retry" type="button" hidden>Find a new partner</button>
+        </section>
 
         <section id="video-overlay" aria-label="Video call">
             <video id="remote-video" autoplay playsinline></video>
@@ -93,6 +99,6 @@
 
     <script src="/socket.io/socket.io.js"></script>
     <script src="rtc-signaling.js?v=1"></script>
-    <script src="client.js?v=promptly-atelier-2"></script>
+    <script src="client.js?v=promptly-resilience-1"></script>
 </body>
 </html>

@@ -15,16 +15,29 @@ let mediaRecorder;
 let audioChunks = [];
 let recordingStream;
 let recordingTimeout;
-const rtcConfig = { 
+const fallbackRtcConfig = {
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' }
-    ] 
+    ]
 };
+
+async function loadRtcConfig() {
+    try {
+        const response = await fetch('/api/rtc-config', { cache: 'no-store' });
+        if (!response.ok) throw new Error('RTC configuration unavailable');
+        const config = await response.json();
+        if (Array.isArray(config.iceServers) && config.iceServers.length) return config;
+    } catch (error) {
+        console.warn('Using fallback STUN configuration:', error.message);
+    }
+    return fallbackRtcConfig;
+}
 let chatHistory = []; 
 let isFocused = true;
 let unreadCount = 0;
 let typingTimeout;
+let hadSocketDisconnect = false;
 
 // DOM Elements
 const setupDiv = document.getElementById('setup');
@@ -378,7 +391,9 @@ async function startVideoCall(isOfferer) {
         localVid.srcObject = localStream;
         localVid.play?.().catch(() => {});
 
-        peerConnection = new RTCPeerConnection(rtcConfig);
+        const connectionConfig = await loadRtcConfig();
+        if (callAttemptId !== attemptId) return;
+        peerConnection = new RTCPeerConnection(connectionConfig);
         localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
 
         const activeConnection = peerConnection;
@@ -676,15 +691,18 @@ document.getElementById('call-btn').onclick = () => {
 startBtn.onclick = () => {
     const name = document.getElementById('name-input').value.trim();
     const interests = document.getElementById('interests-input').value.trim();
-    
-    if (!name) return alert("Please enter your name first!");
-    
-    // PERSISTENCE: Save name for next refresh
+    const adultConfirmed = document.getElementById('age-confirmation').checked;
+
+    if (!name) return alert('Please enter your name first.');
+    if (!adultConfirmed) return alert('Promptly is intended for adults aged 18 and over.');
+    if (!socket.connected) return alert('You are offline. Wait for the connection to return, then try again.');
+
     localStorage.setItem('Promptly-name', name);
-    
-    socket.emit('find-partner', { name, interests });
-    
-    startBtn.innerText = "Finding a partner...";
+    localStorage.setItem('Promptly-interests', interests);
+
+    socket.emit('find-partner', { name, interests, adultConfirmed: true });
+
+    startBtn.innerText = 'Finding a partner…';
     startBtn.disabled = true;
 };
 
@@ -754,6 +772,12 @@ document.getElementById('send-btn').onclick = attemptSendMessage;
 /**
  * 7. SOCKET LISTENERS
  */
+socket.on('match-error', (data) => {
+    startBtn.disabled = false;
+    startBtn.innerHTML = 'Find a stranger <span aria-hidden="true">→</span>';
+    alert(data?.message || 'Could not start matching. Please try again.');
+});
+
 socket.on('chat-started', (data) => {
     setupDiv.style.display = 'none';
     chatContainer.style.display = 'flex';
@@ -810,6 +834,47 @@ socket.on('display-typing', () => {
     typingTimeout = setTimeout(() => {
         typingDiv.innerText = '';
     }, 2000);
+});
+
+const connectionBanner = document.getElementById('connection-banner');
+const connectionMessage = document.getElementById('connection-message');
+const connectionRetry = document.getElementById('connection-retry');
+
+connectionRetry.onclick = () => location.reload();
+
+socket.on('disconnect', (reason) => {
+    if (chatContainer.style.display === 'none') {
+        startBtn.disabled = false;
+        startBtn.innerHTML = 'Find a stranger <span aria-hidden="true">→</span>';
+        return;
+    }
+    hadSocketDisconnect = true;
+    connectionBanner.hidden = false;
+    connectionMessage.textContent = 'Connection lost. Promptly is trying to reconnect…';
+    connectionRetry.hidden = true;
+    document.getElementById('input-area').inert = true;
+    document.getElementById('header-actions').inert = true;
+    endCall(false);
+    if (mediaRecorder?.state === 'recording') mediaRecorder.stop();
+    recordingStream?.getTracks().forEach(track => track.stop());
+    recordingStream = null;
+    clearTimeout(recordingTimeout);
+    recordBtn.disabled = true;
+});
+
+socket.on('connect', () => {
+    if (!hadSocketDisconnect) return;
+    connectionMessage.textContent = 'Connection restored. Your previous chat has ended. Start a fresh match to continue.';
+    connectionRetry.hidden = false;
+    connectionRetry.textContent = 'Find a new partner';
+    recordBtn.disabled = false;
+});
+
+socket.on('connect_error', () => {
+    if (chatContainer.style.display !== 'none') {
+        connectionBanner.hidden = false;
+        connectionMessage.textContent = 'Unable to reach Promptly. Checking your connection…';
+    }
 });
 
 socket.on('partner-left', () => {
@@ -890,11 +955,12 @@ themeToggle.onclick = () => {
 window.onload = () => {
     const nameInput = document.getElementById('name-input');
     const savedName = localStorage.getItem('Promptly-name');
+    const interestsInput = document.getElementById('interests-input');
+    const savedInterests = localStorage.getItem('Promptly-interests');
 
-    // Only restore saved name if the input is currently empty
-    if (savedName && nameInput.value === "") {
-        nameInput.value = savedName;
-    }
+    // Restore the last-used matching profile after a reconnect or page refresh.
+    if (savedName && nameInput.value === "") nameInput.value = savedName;
+    if (savedInterests && interestsInput.value === "") interestsInput.value = savedInterests;
 };
 
 // Emoji Bar functionality

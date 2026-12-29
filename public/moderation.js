@@ -8,6 +8,7 @@
   const loadStatus = document.getElementById('load-status');
   const searchInput = document.getElementById('report-search');
   let reportsCache = [];
+  const evidenceCache = new Map();
   let token = sessionStorage.getItem('promptly-moderation-key') || '';
   let filter = 'pending';
 
@@ -60,8 +61,8 @@
     if (report.explanation) card.append(make('p', 'explanation', report.explanation));
 
     const details = make('details');
-    const evidenceCount = (Array.isArray(report.transcript) ? report.transcript.length : 0) +
-      (Array.isArray(report.images) ? report.images.length : 0);
+    const imageCount = Number(report.image_count) || 0;
+    const evidenceCount = (Array.isArray(report.transcript) ? report.transcript.length : 0) + imageCount;
     const summary = make('summary', '', 'Conversation evidence · ' + evidenceCount + ' items');
     const transcript = make('div', 'transcript');
     (Array.isArray(report.transcript) ? report.transcript : []).forEach((entry) => {
@@ -74,24 +75,53 @@
     });
     if (!transcript.childElementCount) transcript.append(make('p', 'meta', 'No text messages were captured.'));
 
-    const images = make('div', 'evidence-images');
-    (Array.isArray(report.images) ? report.images : []).forEach((item, index) => {
-      if (typeof item?.dataUrl !== 'string' ||
-          !/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(item.dataUrl) ||
-          item.dataUrl.length > 1_000_000) return;
-      const figure = make('figure', 'evidence-image');
-      const image = make('img');
-      image.src = item.dataUrl;
-      image.alt = 'Image evidence ' + (index + 1) + ' shared by ' + (item.sender || 'a chat participant');
-      image.loading = 'lazy';
-      image.decoding = 'async';
-      image.referrerPolicy = 'no-referrer';
-      figure.append(image, make('figcaption', '', (item.sender || 'Stranger') + ' · ' + dateLabel(item.createdAt)));
-      images.append(figure);
-    });
-    if (images.childElementCount) {
-      transcript.append(make('div', 'meta', 'Images shared in this chat'));
-      transcript.append(images);
+    if (imageCount > 0) {
+      const images = make('div', 'evidence-images');
+      const imageStatus = make('p', 'meta', 'Image evidence is loaded only when you open this report.');
+      const loadImages = async () => {
+        if (images.dataset.loaded === 'true' || images.dataset.loading === 'true') return;
+        images.dataset.loading = 'true';
+        imageStatus.textContent = 'Loading image evidence…';
+        try {
+          let items = evidenceCache.get(report.id);
+          if (!items) {
+            const data = await api('/api/moderation/reports/' + encodeURIComponent(report.id) + '/evidence');
+            items = Array.isArray(data.images) ? data.images : [];
+            evidenceCache.set(report.id, items);
+          }
+          items.forEach((item, index) => {
+            if (typeof item?.dataUrl !== 'string' ||
+                !/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(item.dataUrl) ||
+                item.dataUrl.length > 1_000_000) return;
+            const figure = make('figure', 'evidence-image');
+            const image = make('img');
+            image.src = item.dataUrl;
+            image.alt = 'Image evidence ' + (index + 1) + ' shared by ' + (item.sender || 'a chat participant');
+            image.loading = 'lazy';
+            image.decoding = 'async';
+            image.referrerPolicy = 'no-referrer';
+            figure.append(image, make('figcaption', '', (item.sender || 'Stranger') + ' · ' + dateLabel(item.createdAt)));
+            images.append(figure);
+          });
+          images.dataset.loaded = 'true';
+          imageStatus.textContent = images.childElementCount
+            ? 'Images shared in this chat'
+            : 'No eligible image evidence is available.';
+        } catch (error) {
+          if (error.status === 401) {
+            lockDesk();
+            return;
+          }
+          imageStatus.textContent = 'Could not load image evidence: ' + error.message;
+          images.dataset.loading = 'false';
+          return;
+        }
+        images.dataset.loading = 'false';
+      };
+      transcript.append(imageStatus, images);
+      details.addEventListener('toggle', () => {
+        if (details.open) loadImages();
+      });
     }
     details.append(summary, transcript);
     card.append(details);
@@ -150,6 +180,7 @@
     try {
       const data = await api('/api/moderation/reports?status=' + encodeURIComponent(filter));
       reportsCache = Array.isArray(data.reports) ? data.reports : [];
+      evidenceCache.clear();
       renderSummary(data.summary);
       renderReports();
     } catch (error) {
@@ -183,6 +214,7 @@
     loginError.textContent = '';
     reportsEl.replaceChildren();
     reportsCache = [];
+    evidenceCache.clear();
     searchInput.value = '';
   }
   searchInput.addEventListener('input', renderReports);
@@ -198,6 +230,8 @@
       token = '';
       if (error.status === 401) {
         loginError.textContent = 'That key was not accepted. Check the key in Render and try again.';
+      } else if (error.status === 429) {
+        loginError.textContent = 'Too many unsuccessful attempts. Wait a little before trying again.';
       } else if (error.status === 503 && error.message === 'Moderation access is unavailable.') {
         loginError.textContent = 'The moderation key is not configured on the server.';
       } else if (error.status === 503) {
