@@ -30,12 +30,11 @@ app.get('/healthz', (_req, res) => res.status(200).type('text/plain').send('ok')
 
 // TURN REST credentials are short-lived and generated server-side; the shared secret never reaches browsers.
 app.get('/api/rtc-config', createRateLimiter({
-    limit: 60,
+    limit: 20,
     windowMs: 60 * 1000,
     message: 'Too many connection configuration requests. Please wait a moment.'
 }), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Vary', 'Cookie');
     return res.json({
         iceServers: buildRtcIceServers({
             turnUrls: process.env.PROMPTLY_TURN_URLS || '',
