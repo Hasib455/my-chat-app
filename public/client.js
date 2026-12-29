@@ -15,6 +15,7 @@ let mediaRecorder;
 let audioChunks = [];
 let recordingStream;
 let recordingTimeout;
+let lastImageUploadAt = 0;
 const fallbackRtcConfig = {
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
@@ -346,6 +347,13 @@ document.getElementById('image-input').onchange = (event) => {
         input.value = '';
         return;
     }
+    const imageWaitMs = 2000 - (Date.now() - lastImageUploadAt);
+    if (imageWaitMs > 0) {
+        alert(`Please wait ${Math.ceil(imageWaitMs / 1000)} second(s) before sending another image.`);
+        input.value = '';
+        return;
+    }
+    lastImageUploadAt = Date.now();
 
     const reader = new FileReader();
     reader.onload = () => {
