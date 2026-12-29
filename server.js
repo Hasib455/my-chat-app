@@ -35,7 +35,11 @@ app.use(express.static(path.join(__dirname, 'public'), {
 let waitingUsers = [];
 let rooms = {}; 
 let users = {};
-const roomHistory = new Map(); 
+const roomHistory = new Map();
+const roomAiUsage = new Map();
+const AI_REQUEST_COOLDOWN_MS = 8_000;
+const AI_ROOM_LIMIT = 12;
+const AI_PROMPT_MAX_LENGTH = 1_200; 
 
 io.on('connection', (socket) => {
     console.log('A user connected:', socket.id);
@@ -74,6 +78,7 @@ io.on('connection', (socket) => {
             rooms[socket.id] = roomId;
             rooms[partner.id] = roomId;
             roomHistory.set(roomId, []);
+            roomAiUsage.set(roomId, { count: 0, inFlight: false });
 
             // NEW FUNCTION: Calculate shared interests to mention them in chat
             const shared = userInterests.filter(i => partner.interests.includes(i));
@@ -125,6 +130,11 @@ io.on('connection', (socket) => {
         const mention = messageType === 'text' ? data.text.match(/(^|\s)@(promptly|ai)\b/i) : null;
         if (!mention) return;
         const userQuery = data.text.replace(mention[0], ' ').trim();
+        const usage = roomAiUsage.get(roomId) || { count: 0, inFlight: false };
+        const sendAiNotice = (text) => io.to(roomId).emit('receive-message', {
+            id: randomUUID(), sender: 'Promptly ✨', type: 'text', text
+        });
+
         if (!userQuery) {
             io.to(roomId).emit('receive-message', {
                 id: randomUUID(), sender: 'Promptly ✨', type: 'text',
@@ -132,6 +142,30 @@ io.on('connection', (socket) => {
             });
             return;
         }
+        if (userQuery.length > AI_PROMPT_MAX_LENGTH) {
+            sendAiNotice(`That prompt is a bit long. Keep AI requests under ${AI_PROMPT_MAX_LENGTH.toLocaleString()} characters.`);
+            return;
+        }
+        if (usage.inFlight) {
+            sendAiNotice('I’m already answering a question in this chat — give me a moment. 😊');
+            return;
+        }
+        if (usage.count >= AI_ROOM_LIMIT) {
+            sendAiNotice(`This chat has reached its ${AI_ROOM_LIMIT}-question AI limit. Start a new chat to continue.`);
+            return;
+        }
+        const now = Date.now();
+        const waitMs = AI_REQUEST_COOLDOWN_MS - (now - (socket.data.aiLastRequestAt || 0));
+        if (waitMs > 0) {
+            sendAiNotice(`One sec! You can ask me again in ${Math.ceil(waitMs / 1000)} seconds.`);
+            return;
+        }
+
+        usage.count += 1;
+        usage.inFlight = true;
+        usage.lastRequestAt = now;
+        roomAiUsage.set(roomId, usage);
+        socket.data.aiLastRequestAt = now;
 
         io.to(roomId).emit('ai-thinking');
         try {
@@ -172,6 +206,7 @@ ${userQuery}`;
                 });
             }
         } finally {
+            usage.inFlight = false;
             if (rooms[socket.id] === roomId) io.to(roomId).emit('ai-done');
         }
     });
@@ -268,6 +303,7 @@ ${userQuery}`;
         }
 
         if (roomId) roomHistory.delete(roomId);
+        if (roomId) roomAiUsage.delete(roomId);
 
         // Remove from waiting queue if they were still looking for a partner
         waitingUsers = waitingUsers.filter(u => u.id !== socket.id);
