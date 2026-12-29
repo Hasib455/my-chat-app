@@ -189,8 +189,8 @@ app.get('/api/moderation/reports', async (req, res) => {
     if (!allowedStatuses.has(status)) return res.status(400).json({ error: 'Invalid report status.' });
     try {
         const result = status === 'all'
-            ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
-            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
+            ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, jsonb_array_length(images)::int AS image_count, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
+            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, jsonb_array_length(images)::int AS image_count, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
         const summaryResult = await pool.query(
             "SELECT status, COUNT(*)::int AS count FROM moderation_reports GROUP BY status"
         );
@@ -201,6 +201,24 @@ app.get('/api/moderation/reports', async (req, res) => {
     } catch (error) {
         console.error('Moderation report listing failed:', error.message);
         return res.status(500).json({ error: 'Could not load reports right now.' });
+    }
+});
+
+app.get('/api/moderation/reports/:id/evidence', async (req, res) => {
+    if (!authorizeModerationRequest(req, res)) return;
+    if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    if (!isValidReportId(req.params.id)) return res.status(400).json({ error: 'Invalid report ID.' });
+    try {
+        const result = await pool.query(
+            'SELECT images FROM moderation_reports WHERE id = $1',
+            [req.params.id]
+        );
+        if (!result.rowCount) return res.status(404).json({ error: 'Report not found.' });
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ images: result.rows[0].images || [] });
+    } catch (error) {
+        console.error('Moderation evidence retrieval failed:', error.message);
+        return res.status(500).json({ error: 'Could not load image evidence.' });
     }
 });
 
