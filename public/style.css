@@ -519,3 +519,41 @@ html, body {
     min-height:1em;margin:5px 0 0;color:var(--muted);
     text-align:center;font-size:.68rem;line-height:1.4;
 }
+
+
+/* Promptly Atelier: keep the complete interface on one champagne palette. */
+:root {
+    --accent: #d7bd86;
+    --accent-strong: #b99a61;
+    --bubble-me: linear-gradient(125deg,#e4d0a6,#b99a61 72%,#967847);
+    --bubble-them: #242321;
+}
+[data-theme="light"] {
+    --accent: #8a6b35;
+    --accent-strong: #765725;
+    --bubble-me: linear-gradient(125deg,#d9bd82,#b08b4d 72%,#8d6b36);
+    --bubble-them: #f2eee5;
+}
+[data-theme="light"] #header-actions #call-btn {
+    color: #765725;
+    border-color: rgba(138,107,53,.32);
+    background: linear-gradient(135deg,rgba(190,157,94,.16),rgba(190,157,94,.07));
+}
+[data-theme="light"] .msg.stranger[data-sender="Promptly ✨"],
+[data-theme="light"] .msg.stranger[data-sender="CyberAI ✨"] {
+    color: #433722;
+    border-color: rgba(138,107,53,.22);
+    background: linear-gradient(135deg,#f3ead7,#ebe4d7);
+}
+
+/* Respect the operating system's reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
