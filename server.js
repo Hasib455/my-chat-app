@@ -343,7 +343,12 @@ io.on('connection', (socket) => {
         if (!roomId || !data || typeof data.text !== 'string') return;
 
         const messageType = data.type === 'image' ? 'image' : 'text';
-        if (messageType === 'image' ? !isSafeImageDataUrl(data.text) : data.text.length > 4000) return;
+        if (messageType === 'image') {
+            // Large base64 payloads get a stricter per-socket limit than ordinary text.
+            if (!allowRateLimitedEvent(socket.data, 'lastImageAt', 2000) || !isSafeImageDataUrl(data.text)) return;
+        } else if (data.text.length > 4000) {
+            return;
+        }
         const message = { id: randomUUID(), type: messageType, text: data.text };
         socket.emit('receive-message', { ...message, sender: 'Me' });
         socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
