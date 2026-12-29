@@ -9,6 +9,7 @@ const { Pool } = require('pg');
 const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtcSignal } = require('./lib/realtime-validation');
 const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript } = require('./lib/moderation-validation');
+const { allowRateLimitedEvent } = require('./lib/socket-rate-limit');
 const { GoogleGenAI } = require("@google/genai");
 
 const ai = new GoogleGenAI({ 
@@ -153,6 +154,7 @@ io.on('connection', (socket) => {
      * FEATURE: Interest-Based Matching
      */
     socket.on('find-partner', (data) => {
+        if (rooms[socket.id] || !allowRateLimitedEvent(socket.data, 'lastFindPartnerAt', 1000)) return;
         const profile = normalizeMatchProfile(data);
         if (!profile) return;
         // Keep public profile fields bounded and normalized before matchmaking.
@@ -213,6 +215,7 @@ io.on('connection', (socket) => {
     // Secret, server-validated room unlock. The code is never broadcast as a chat message.
     socket.on('unlock-ai-limits', (data) => {
         const roomId = rooms[socket.id];
+        if (!allowRateLimitedEvent(socket.data, 'lastAiUnlockAttemptAt', 1000)) return;
         const supplied = typeof data?.code === 'string' ? data.code : '';
         if (!roomId || !AI_UNLOCK_CODE || supplied.length > 256) return;
         const expectedBuffer = Buffer.from(AI_UNLOCK_CODE);
@@ -234,6 +237,7 @@ io.on('connection', (socket) => {
      */
     socket.on('send-message', async (data) => {
         const roomId = rooms[socket.id];
+        if (!allowRateLimitedEvent(socket.data, 'lastMessageAt', 150)) return;
         if (!roomId || !data || typeof data.text !== 'string') return;
 
         const messageType = data.type === 'image' ? 'image' : 'text';
@@ -421,6 +425,7 @@ ${userQuery}`;
      */
     socket.on('send-reaction', (data) => {
         const roomId = rooms[socket.id];
+        if (!allowRateLimitedEvent(socket.data, 'lastReactionAt', 120)) return;
         const allowedEmojis = new Set(['❤️', '🔥', '😂', '👍', '✨', '😮']);
         if (!roomId || !data || typeof data.messageId !== 'string' ||
             data.messageId.length > 100 || !allowedEmojis.has(data.emoji)) return;
@@ -436,6 +441,7 @@ ${userQuery}`;
      */
     socket.on('typing', () => {
         const roomId = rooms[socket.id];
+        if (!allowRateLimitedEvent(socket.data, 'lastTypingAt', 350)) return;
         if (roomId) {
             socket.to(roomId).emit('display-typing');
         }
@@ -447,6 +453,7 @@ ${userQuery}`;
     // Handle the initial request to start a call
     socket.on('call-request', (data) => {
         const roomId = rooms[socket.id];
+        if (!allowRateLimitedEvent(socket.data, 'lastCallRequestAt', 5000)) return;
         if (roomId) {
             socket.to(roomId).emit('call-request', { from: users[socket.id] });
         }
@@ -455,7 +462,7 @@ ${userQuery}`;
     // Handle the partner's answer (Accept/Decline)
     socket.on('call-response', (data) => {
         const roomId = rooms[socket.id];
-        if (roomId) {
+        if (roomId && typeof data?.accepted === 'boolean') {
             socket.to(roomId).emit('call-response', { accepted: data.accepted });
         }
     });
@@ -481,6 +488,7 @@ ${userQuery}`;
      */
     socket.on('send-voice', (data) => {
         const roomId = rooms[socket.id];
+        if (!allowRateLimitedEvent(socket.data, 'lastVoiceNoteAt', 2000)) return;
         if (roomId && data && isSafeAudioDataUrl(data.blob)) {
             const message = { id: randomUUID(), type: 'audio', text: data.blob };
             socket.emit('receive-message', { ...message, sender: 'Me' });
