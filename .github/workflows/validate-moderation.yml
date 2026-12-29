@@ -9,7 +9,7 @@ on:
       - feat/ai-usage-guardrails
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: moderation-validation-${{ github.ref }}
@@ -46,11 +46,6 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Resolve dependencies and apply safe security updates
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm audit fix --package-lock-only --ignore-scripts --no-fund
-
       - name: Install exact locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
@@ -68,13 +63,3 @@ jobs:
 
       - name: Check whitespace errors
         run: git diff --check
-
-      - name: Commit generated lockfile
-        run: |
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "Sync PostgreSQL dependency lockfile"
-            git push origin HEAD:feat/reporting-moderation
-          fi
