@@ -268,6 +268,26 @@ function addMessage(data) {
             msgDiv.textContent = '[Unsupported image]';
             appendChatHistory(`${data.sender} [${timeStr}]: (Unsupported image)`);
         }
+    } else if (data.type === 'gif') {
+        let safeGif = false;
+        try {
+            const gifUrl = new URL(data.text);
+            safeGif = gifUrl.protocol === 'https:' && gifUrl.hostname === 'media.tenor.com' &&
+                gifUrl.pathname.toLowerCase().endsWith('.gif');
+        } catch { safeGif = false; }
+        if (safeGif) {
+            const img = document.createElement('img');
+            img.src = data.text;
+            img.alt = 'GIF shared in chat';
+            img.loading = 'lazy';
+            img.referrerPolicy = 'no-referrer';
+            msgDiv.classList.add('gif-message');
+            msgDiv.appendChild(img);
+            appendChatHistory(`${data.sender} [${timeStr}]: (GIF)`);
+        } else {
+            msgDiv.textContent = '[Unsupported GIF]';
+            appendChatHistory(`${data.sender} [${timeStr}]: (Unsupported GIF)`);
+        }
     } else if (data.type === 'audio') {
         const audio = document.createElement('audio');
         if (typeof data.text === 'string' &&
@@ -1007,17 +1027,175 @@ socket.on('call-signal', (data) => {
  * 8. THEME & INITIALIZATION
  */
 const themeToggle = document.getElementById('theme-toggle');
-const savedTheme = localStorage.getItem('Promptly-theme');
-if (savedTheme === 'light' || savedTheme === 'dark') {
-    document.body.setAttribute('data-theme', savedTheme);
+const appearanceDialog = document.getElementById('appearance-dialog');
+const themeModeToggle = document.getElementById('theme-mode-toggle');
+const allowedPalettes = new Set(['atelier', 'midnight', 'aurora', 'rose', 'forest']);
+
+function applyThemeMode(mode) {
+    const safeMode = mode === 'light' ? 'light' : 'dark';
+    document.body.setAttribute('data-theme', safeMode);
+    localStorage.setItem('Promptly-theme', safeMode);
+    themeModeToggle.textContent = safeMode === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
 }
-themeToggle.innerText = document.body.getAttribute('data-theme') === 'light' ? '🌙' : '☀️';
-themeToggle.onclick = () => {
-    const body = document.body;
-    const newTheme = body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-    body.setAttribute('data-theme', newTheme);
-    localStorage.setItem('Promptly-theme', newTheme);
-    themeToggle.innerText = newTheme === 'light' ? '🌙' : '☀️';
+
+function applyPalette(palette) {
+    const safePalette = allowedPalettes.has(palette) ? palette : 'atelier';
+    document.body.setAttribute('data-palette', safePalette);
+    localStorage.setItem('Promptly-palette', safePalette);
+    document.querySelectorAll('[data-palette-choice]').forEach((button) => {
+        const selected = button.dataset.paletteChoice === safePalette;
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
+}
+
+function applyWallpaper(dataUrl) {
+    if (typeof dataUrl !== 'string' || !/^data:image\/webp;base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 1_500_000) {
+        document.body.classList.remove('has-wallpaper');
+        document.body.style.removeProperty('--user-wallpaper');
+        return;
+    }
+    document.body.style.setProperty('--user-wallpaper', `url("${dataUrl}")`);
+    document.body.classList.add('has-wallpaper');
+}
+
+applyThemeMode(localStorage.getItem('Promptly-theme'));
+applyPalette(localStorage.getItem('Promptly-palette') || 'atelier');
+const savedWallpaper = localStorage.getItem('Promptly-wallpaper');
+if (savedWallpaper) applyWallpaper(savedWallpaper);
+
+themeToggle.onclick = () => appearanceDialog.showModal();
+themeModeToggle.onclick = () => applyThemeMode(
+    document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light'
+);
+document.querySelectorAll('[data-palette-choice]').forEach((button) => {
+    button.addEventListener('click', () => applyPalette(button.dataset.paletteChoice));
+});
+document.querySelectorAll('[data-close-dialog]').forEach((button) => {
+    button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog)?.close());
+});
+[appearanceDialog, document.getElementById('gif-dialog')].forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+});
+
+document.getElementById('wallpaper-input').onchange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8_000_000) {
+        alert('Choose a JPG, PNG or WebP image under 8 MB.');
+        return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+        try {
+            const scale = Math.min(1, 1800 / image.width, 1400 / image.height);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(image.width * scale));
+            canvas.height = Math.max(1, Math.round(image.height * scale));
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Image processing is unavailable.');
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob((blob) => {
+                URL.revokeObjectURL(objectUrl);
+                if (!blob) {
+                    alert('Could not optimise that image. Try another one.');
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const dataUrl = reader.result;
+                    if (typeof dataUrl !== 'string' || dataUrl.length > 1_500_000) {
+                        alert('That backdrop is too detailed to save. Try a smaller image.');
+                        return;
+                    }
+                    try {
+                        localStorage.setItem('Promptly-wallpaper', dataUrl);
+                        applyWallpaper(dataUrl);
+                    } catch {
+                        alert('Your browser storage is full. Remove another saved site item and try again.');
+                    }
+                };
+                reader.onerror = () => alert('Could not prepare that backdrop.');
+                reader.readAsDataURL(blob);
+            }, 'image/webp', 0.76);
+        } catch (error) {
+            URL.revokeObjectURL(objectUrl);
+            alert(error.message || 'Could not process that backdrop.');
+        }
+    };
+    image.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        alert('That image could not be opened.');
+    };
+    image.src = objectUrl;
+};
+document.getElementById('remove-wallpaper').onclick = () => {
+    localStorage.removeItem('Promptly-wallpaper');
+    applyWallpaper('');
+};
+
+const gifDialog = document.getElementById('gif-dialog');
+const gifSearchForm = document.getElementById('gif-search-form');
+const gifSearchInput = document.getElementById('gif-search-input');
+const gifResults = document.getElementById('gif-results');
+const gifStatus = document.getElementById('gif-status');
+let activeGifSearch = null;
+
+document.getElementById('gif-btn').onclick = () => {
+    if (!gifDialog.open) gifDialog.showModal();
+    gifSearchInput.focus();
+};
+gifSearchForm.onsubmit = async (event) => {
+    event.preventDefault();
+    const query = gifSearchInput.value.trim();
+    if (!query) {
+        gifStatus.textContent = 'Type something to search for.';
+        return;
+    }
+    activeGifSearch?.abort();
+    activeGifSearch = new AbortController();
+    gifResults.replaceChildren();
+    gifStatus.textContent = 'Finding the right reaction…';
+    try {
+        const response = await fetch('/api/gifs/search?q=' + encodeURIComponent(query), {
+            cache: 'no-store',
+            signal: activeGifSearch.signal
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'GIF search is unavailable.');
+        const results = Array.isArray(payload.results) ? payload.results : [];
+        if (!results.length) {
+            gifStatus.textContent = 'No GIFs found. Try a different search.';
+            return;
+        }
+        gifStatus.textContent = `${results.length} reactions found · Tap one to send`;
+        results.forEach((result) => {
+            if (typeof result.url !== 'string' || typeof result.preview !== 'string') return;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'gif-result';
+            button.setAttribute('role', 'listitem');
+            button.setAttribute('aria-label', 'Send GIF: ' + String(result.description || 'GIF').slice(0, 80));
+            const image = document.createElement('img');
+            image.src = result.preview;
+            image.alt = '';
+            image.loading = 'lazy';
+            image.referrerPolicy = 'no-referrer';
+            button.appendChild(image);
+            button.onclick = () => {
+                socket.emit('send-message', { type: 'gif', text: result.url });
+                gifDialog.close();
+            };
+            gifResults.appendChild(button);
+        });
+    } catch (error) {
+        if (error.name !== 'AbortError') gifStatus.textContent = error.message || 'GIF search failed. Try again.';
+    }
 };
 
 window.onload = () => {
