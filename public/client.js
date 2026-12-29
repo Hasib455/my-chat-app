@@ -272,6 +272,7 @@ function addMessage(data) {
         if (typeof data.text === 'string' &&
             /^data:audio\/(?:ogg|webm|mpeg|wav|mp4)(?:;[^,]*)?;base64,/i.test(data.text)) {
             audio.controls = true;
+            audio.setAttribute('aria-label', 'Voice note shared by ' + (data.sender || 'Stranger'));
             audio.src = data.text;
             msgDiv.appendChild(audio);
             appendChatHistory(`${data.sender} [${timeStr}]: (Voice Note)`);
