@@ -543,6 +543,7 @@ recordBtn.onclick = async () => {
                 recordingStream?.getTracks().forEach(track => track.stop());
                 recordingStream = null;
                 recordBtn.innerText = '🎙 Record';
+                recordBtn.setAttribute('aria-label', 'Record voice note');
                 mediaRecorder = null;
                 audioChunks = [];
 
@@ -561,6 +562,7 @@ recordBtn.onclick = async () => {
 
             mediaRecorder.start();
             recordBtn.innerText = '🛑 Stop';
+            recordBtn.setAttribute('aria-label', 'Stop recording voice note');
             recordingTimeout = setTimeout(() => {
                 if (mediaRecorder?.state === 'recording') mediaRecorder.stop();
             }, 25_000);
@@ -569,6 +571,7 @@ recordBtn.onclick = async () => {
             recordingStream = null;
             mediaRecorder = null;
             recordBtn.innerText = '🎙 Record';
+            recordBtn.setAttribute('aria-label', 'Record voice note');
             alert(error.name === 'NotAllowedError'
                 ? 'Microphone permission was denied. Check your browser permissions and try again.'
                 : (error.message || 'Could not start voice recording.'));
