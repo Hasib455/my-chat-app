@@ -7,6 +7,8 @@ let isStartingCall = false;
 const rtcSignalQueue = new window.PromptlyRtcSignalQueue();
 let mediaRecorder;
 let audioChunks = [];
+let recordingStream;
+let recordingTimeout;
 const rtcConfig = { 
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
@@ -263,18 +265,35 @@ function addMessage(data) {
 /**
  * 4. MEDIA & FILE HANDLING
  */
-document.getElementById('image-input').onchange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            socket.emit('send-message', { 
-                type: 'image', 
-                text: ev.target.result 
-            });
-        };
-        reader.readAsDataURL(file);
+document.getElementById('image-input').onchange = (event) => {
+    const input = event.target;
+    const file = input.files[0];
+    if (!file) return;
+
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+        alert('Choose a PNG, JPEG, GIF, or WebP image.');
+        input.value = '';
+        return;
     }
+    // Base64 expands the file by roughly one third; stay below the server's 8 MB data-URL limit.
+    if (file.size > 5_500_000) {
+        alert('Images must be 5.5 MB or smaller.');
+        input.value = '';
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+        if (typeof reader.result !== 'string' || reader.result.length > 8_000_000) {
+            alert('This image is too large to send.');
+            return;
+        }
+        socket.emit('send-message', { type: 'image', text: reader.result });
+    };
+    reader.onerror = () => alert('Could not read that image. Please try another file.');
+    reader.readAsDataURL(file);
+    input.value = '';
 };
 
 /**
@@ -357,24 +376,59 @@ rtcSignalQueue.onError = (error) => {
 const recordBtn = document.getElementById('record-btn'); // Create this in HTML
 
 recordBtn.onclick = async () => {
-    if (!mediaRecorder || mediaRecorder.state === "inactive") {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaRecorder = new MediaRecorder(stream);
-        audioChunks = [];
-        
-        mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
-        mediaRecorder.onstop = () => {
-            const blob = new Blob(audioChunks, { type: 'audio/ogg; codecs=opus' });
-            const reader = new FileReader();
-            reader.onload = (ev) => socket.emit('send-voice', { blob: ev.target.result });
-            reader.readAsDataURL(blob);
-        };
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+        try {
+            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+                throw new Error('Voice recording is not supported by this browser.');
+            }
+            recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const preferredType = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus']
+                .find(type => MediaRecorder.isTypeSupported(type));
+            mediaRecorder = new MediaRecorder(recordingStream, preferredType ? { mimeType: preferredType } : undefined);
+            audioChunks = [];
 
-        mediaRecorder.start();
-        recordBtn.innerText = "🛑 Stop";
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data && event.data.size) audioChunks.push(event.data);
+            };
+            mediaRecorder.onstop = () => {
+                clearTimeout(recordingTimeout);
+                const mimeType = mediaRecorder?.mimeType || audioChunks[0]?.type || 'audio/webm';
+                const blob = new Blob(audioChunks, { type: mimeType });
+                recordingStream?.getTracks().forEach(track => track.stop());
+                recordingStream = null;
+                recordBtn.innerText = '🎙 Record';
+                mediaRecorder = null;
+                audioChunks = [];
+
+                if (!blob.size) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    if (typeof reader.result !== 'string' || reader.result.length > 8_000_000) {
+                        alert('That voice note is too large to send. Try a shorter recording.');
+                        return;
+                    }
+                    socket.emit('send-voice', { blob: reader.result });
+                };
+                reader.onerror = () => alert('Could not process that voice note. Please try again.');
+                reader.readAsDataURL(blob);
+            };
+
+            mediaRecorder.start();
+            recordBtn.innerText = '🛑 Stop';
+            recordingTimeout = setTimeout(() => {
+                if (mediaRecorder?.state === 'recording') mediaRecorder.stop();
+            }, 25_000);
+        } catch (error) {
+            recordingStream?.getTracks().forEach(track => track.stop());
+            recordingStream = null;
+            mediaRecorder = null;
+            recordBtn.innerText = '🎙 Record';
+            alert(error.name === 'NotAllowedError'
+                ? 'Microphone permission was denied. Check your browser permissions and try again.'
+                : (error.message || 'Could not start voice recording.'));
+        }
     } else {
         mediaRecorder.stop();
-        recordBtn.innerText = "🎤 Record";
     }
 };
 
