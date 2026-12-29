@@ -41,7 +41,7 @@ test('local SDP is sent before any queued ICE candidates', () => {
     assert.deepEqual(sent, []);
 
     queue.signalLocalDescription({ type: 'offer', sdp: 'v=0' }, send);
-    assert.deepEqual(sent.map((signal) => signal.sdp ? 'sdp' : signal.candidate), [
+    assert.deepEqual(sent.map((signal) => signal.sdp ? 'sdp' : signal.candidate.candidate), [
         'sdp', 'candidate-1', 'candidate-2'
     ]);
 
