@@ -468,6 +468,13 @@ msgInput.onkeydown = (event) => {
 const attemptSendMessage = () => {
     const text = msgInput.value.trim();
     if (text) {
+        const unlockMatch = text.match(/^\/ai-unlock\s+(.+)$/i);
+        if (unlockMatch) {
+            socket.emit('unlock-ai-limits', { code: unlockMatch[1] });
+            msgInput.value = '';
+            hideAiMentionMenu();
+            return;
+        }
         socket.emit('send-message', { type: 'text', text });
         msgInput.value = '';
     }
