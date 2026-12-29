@@ -3,7 +3,12 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+const fs = require('fs');
 const { randomUUID, timingSafeEqual } = require('crypto');
+const { Pool } = require('pg');
+const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtcSignal } = require('./lib/realtime-validation');
+const { securityHeaders } = require('./lib/security-headers');
+const { hasReportedRoom, isValidReportId, buildReportTranscript } = require('./lib/moderation-validation');
 const { GoogleGenAI } = require("@google/genai");
 
 // Debugging check: this will print 'true' if the key loaded correctly
@@ -13,6 +18,12 @@ const ai = new GoogleGenAI({
     apiKey: process.env.GOOGLE_API_KEY // Ensure this variable name matches your .env file
 });
 const app = express();
+app.disable('x-powered-by');
+app.use(securityHeaders);
+app.use(express.json({ limit: '2kb' }));
+
+// Lightweight platform health check: chat remains healthy even if optional report storage is offline.
+app.get('/healthz', (_req, res) => res.status(200).type('text/plain').send('ok'));
 const server = http.createServer(app);
 
 /** 
@@ -25,7 +36,8 @@ const io = new Server(server, {
 
 app.use(express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, filePath) => {
-        if (filePath.endsWith('index.html') || filePath.endsWith('client.js')) {
+        if (filePath.endsWith('index.html') || filePath.endsWith('client.js') ||
+            filePath.endsWith('moderation.html') || filePath.endsWith('moderation.js')) {
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
         }
     }
@@ -37,10 +49,105 @@ let rooms = {};
 let users = {};
 const roomHistory = new Map();
 const roomAiUsage = new Map();
+const roomReportInFlight = new Set();
 const AI_REQUEST_COOLDOWN_MS = 8_000;
 const AI_ROOM_LIMIT = 12;
 const AI_PROMPT_MAX_LENGTH = 1_200;
 const AI_UNLOCK_CODE = process.env.PROMPTLY_AI_UNLOCK_CODE || '';
+const MODERATION_ADMIN_KEY = process.env.PROMPTLY_MODERATION_ADMIN_KEY || '';
+const REPORT_REASONS = new Set(['harassment', 'threats', 'sexual_content', 'spam', 'impersonation', 'other']);
+const REPORT_TRANSCRIPT_LIMIT = 24;
+const REPORT_MESSAGE_MAX_LENGTH = 1500;
+const REPORT_MAX_PER_SOCKET_WINDOW = 3;
+const REPORT_WINDOW_MS = 10 * 60 * 1000;
+const pool = process.env.DATABASE_URL
+    ? new Pool({
+        connectionString: process.env.DATABASE_URL,
+        max: 3,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 8_000
+      })
+    : null;
+
+const moderationSchemaReady = pool
+    ? pool.query(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'))
+        .then(() => {
+            console.log('Moderation database schema is ready.');
+            return true;
+        })
+        .catch((error) => {
+            console.error('Moderation database initialization failed:', error.message);
+            return false;
+        })
+    : Promise.resolve(false);
+
+if (pool) {
+    pool.on('error', (error) => console.error('Neon pool error:', error.message));
+
+    const purgeReviewedReports = () => pool.query(
+        'DELETE FROM moderation_reports WHERE delete_after IS NOT NULL AND delete_after <= NOW()'
+    ).then((result) => {
+        if (result.rowCount) console.log(`Purged ${result.rowCount} expired moderation report(s).`);
+    }).catch((error) => console.error('Moderation retention cleanup failed:', error.message));
+
+    moderationSchemaReady.then((ready) => {
+        if (ready) purgeReviewedReports();
+    });
+    setInterval(purgeReviewedReports, 6 * 60 * 60 * 1000).unref();
+} else {
+    console.warn('DATABASE_URL is not configured; report submission is disabled.');
+}
+
+function hasAdminAccess(req) {
+    const supplied = typeof req.headers.authorization === 'string'
+        ? req.headers.authorization.replace(/^Bearer\s+/i, '')
+        : '';
+    if (!MODERATION_ADMIN_KEY || !supplied || supplied.length > 512) return false;
+    const expected = Buffer.from(MODERATION_ADMIN_KEY);
+    const actual = Buffer.from(supplied);
+    return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+app.get('/api/moderation/reports', async (req, res) => {
+    if (!hasAdminAccess(req)) return res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
+    if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    const status = typeof req.query.status === 'string' ? req.query.status : 'pending';
+    const allowedStatuses = new Set(['pending', 'reviewed', 'dismissed', 'actioned', 'all']);
+    if (!allowedStatuses.has(status)) return res.status(400).json({ error: 'Invalid report status.' });
+    try {
+        const result = status === 'all'
+            ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
+            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ reports: result.rows });
+    } catch (error) {
+        console.error('Moderation report listing failed:', error.message);
+        return res.status(500).json({ error: 'Could not load reports right now.' });
+    }
+});
+
+app.patch('/api/moderation/reports/:id/status', async (req, res) => {
+    if (!hasAdminAccess(req)) return res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
+    if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    if (!isValidReportId(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid report ID.' });
+    }
+    const { status } = req.body || {};
+    if (!['reviewed', 'dismissed', 'actioned'].includes(status)) {
+        return res.status(400).json({ error: 'Choose a valid review outcome.' });
+    }
+    try {
+        const result = await pool.query(
+            'UPDATE moderation_reports SET status = $1, reviewed_at = NOW(), delete_after = NOW() + INTERVAL \'7 days\' WHERE id = $2 AND status = \'pending\' RETURNING id, status, reviewed_at, delete_after',
+            [status, req.params.id]
+        );
+        if (!result.rowCount) return res.status(404).json({ error: 'This pending report was not found.' });
+        return res.json({ report: result.rows[0] });
+    } catch (error) {
+        console.error('Moderation report update failed:', error.message);
+        return res.status(500).json({ error: 'Could not update this report.' });
+    }
+});
 
 io.on('connection', (socket) => {
     console.log('A user connected:', socket.id);
@@ -49,13 +156,11 @@ io.on('connection', (socket) => {
      * FEATURE: Interest-Based Matching
      */
     socket.on('find-partner', (data) => {
-        // Store user display name
-        users[socket.id] = data.name || "Stranger";
-        
-        // Parse interests into a clean array
-        const userInterests = data.interests 
-            ? data.interests.toLowerCase().split(',').map(i => i.trim()).filter(i => i !== "") 
-            : [];
+        const profile = normalizeMatchProfile(data);
+        if (!profile) return;
+        // Keep public profile fields bounded and normalized before matchmaking.
+        users[socket.id] = profile.name;
+        const userInterests = profile.interests;
 
         // Look for a partner with at least one matching interest
         let partnerIndex = waitingUsers.findIndex(u => 
@@ -135,14 +240,19 @@ io.on('connection', (socket) => {
         if (!roomId || !data || typeof data.text !== 'string') return;
 
         const messageType = data.type === 'image' ? 'image' : 'text';
+        if (messageType === 'image' ? !isSafeImageDataUrl(data.text) : data.text.length > 4000) return;
         const message = { id: randomUUID(), type: messageType, text: data.text };
         socket.emit('receive-message', { ...message, sender: 'Me' });
         socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
 
         if (messageType === 'text') {
             const history = roomHistory.get(roomId) || [];
-            history.push({ sender: users[socket.id] || 'Stranger', text: data.text.slice(0, 4000) });
-            if (history.length > 16) history.splice(0, history.length - 16);
+            history.push({
+                sender: users[socket.id] || 'Stranger',
+                text: data.text.slice(0, 4000),
+                createdAt: new Date().toISOString()
+            });
+            if (history.length > 24) history.splice(0, history.length - 24);
             roomHistory.set(roomId, history);
         }
 
@@ -175,6 +285,7 @@ io.on('connection', (socket) => {
             return;
         }
         const now = Date.now();
+        // Cooldown belongs to the room, not an individual socket: two users cannot alternate to bypass it.
         const waitMs = AI_REQUEST_COOLDOWN_MS - (now - (usage.lastRequestAt || 0));
         if (!usage.bypassEnabled && waitMs > 0) {
             sendAiNotice(`One sec! You can ask me again in ${Math.ceil(waitMs / 1000)} seconds.`);
@@ -185,6 +296,7 @@ io.on('connection', (socket) => {
         usage.inFlight = true;
         usage.lastRequestAt = now;
         roomAiUsage.set(roomId, usage);
+        socket.data.aiLastRequestAt = now;
 
         io.to(roomId).emit('ai-thinking');
         try {
@@ -212,8 +324,12 @@ ${userQuery}`;
             if (rooms[socket.id] !== roomId) return;
             const reply = { id: randomUUID(), sender: 'Promptly ✨', type: 'text', text: aiResponse };
             const latestHistory = roomHistory.get(roomId) || [];
-            latestHistory.push({ sender: 'Promptly', text: aiResponse.slice(0, 4000) });
-            if (latestHistory.length > 16) latestHistory.splice(0, latestHistory.length - 16);
+            latestHistory.push({
+                sender: 'Promptly',
+                text: aiResponse.slice(0, 4000),
+                createdAt: new Date().toISOString()
+            });
+            if (latestHistory.length > 24) latestHistory.splice(0, latestHistory.length - 24);
             roomHistory.set(roomId, latestHistory);
             io.to(roomId).emit('receive-message', reply);
         } catch (error) {
@@ -227,6 +343,79 @@ ${userQuery}`;
         } finally {
             usage.inFlight = false;
             if (rooms[socket.id] === roomId) io.to(roomId).emit('ai-done');
+        }
+    });
+
+    /**
+     * FEATURE: User reports
+     * Only the reporter's explicit submission persists the recent text-only transcript.
+     */
+    socket.on('submit-report', async (data, acknowledge) => {
+        const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
+        const roomId = rooms[socket.id];
+        if (!roomId || !data || typeof data !== 'object') {
+            return reply({ ok: false, message: 'There is no active chat to report.' });
+        }
+        if (!pool || !(await moderationSchemaReady)) {
+            return reply({ ok: false, message: 'Reports are temporarily unavailable. Please try again later.' });
+        }
+        if (hasReportedRoom(socket.data, roomId) || roomReportInFlight.has(roomId)) {
+            return reply({ ok: false, message: 'A report has already been submitted from this chat.' });
+        }
+        const now = Date.now();
+        const recentReports = (socket.data.reportTimes || []).filter((timestamp) => now - timestamp < REPORT_WINDOW_MS);
+        if (recentReports.length >= REPORT_MAX_PER_SOCKET_WINDOW) {
+            return reply({ ok: false, message: 'You have submitted several reports recently. Please wait before submitting another.' });
+        }
+
+        const reason = typeof data.reason === 'string' ? data.reason : '';
+        const explanation = typeof data.explanation === 'string' ? data.explanation.trim().slice(0, 1000) : '';
+        if (!REPORT_REASONS.has(reason)) {
+            return reply({ ok: false, message: 'Choose a report reason to continue.' });
+        }
+        if (reason === 'other' && !explanation) {
+            return reply({ ok: false, message: 'Please explain what happened.' });
+        }
+
+        const clients = io.sockets.adapter.rooms.get(roomId);
+        const partnerId = clients ? [...clients].find((id) => id !== socket.id) : null;
+        const reportedName = partnerId ? (users[partnerId] || 'Stranger') : 'Stranger';
+        const transcript = buildReportTranscript(
+            roomHistory.get(roomId) || [],
+            REPORT_TRANSCRIPT_LIMIT,
+            REPORT_MESSAGE_MAX_LENGTH
+        );
+
+        roomReportInFlight.add(roomId);
+        try {
+            const result = await pool.query(
+                'INSERT INTO moderation_reports (reporter_name, reported_name, reason, explanation, transcript) VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING id',
+                [
+                    String(users[socket.id] || 'Stranger').slice(0, 32),
+                    String(reportedName).slice(0, 32),
+                    reason,
+                    explanation || null,
+                    JSON.stringify(transcript)
+                ]
+            );
+
+            socket.data.reportSubmittedRoom = roomId;
+            socket.data.reportTimes = [...recentReports, Date.now()];
+            reply({ ok: true, message: 'Your report has been securely submitted. Thank you for helping keep Promptly safe.' });
+            io.to(roomId).emit('report-chat-ended');
+            if (clients) {
+                for (const clientId of clients) {
+                    delete rooms[clientId];
+                }
+            }
+            roomHistory.delete(roomId);
+            roomAiUsage.delete(roomId);
+            roomReportInFlight.delete(roomId);
+            console.log(`Moderation report ${result.rows[0].id} submitted.`);
+        } catch (error) {
+            roomReportInFlight.delete(roomId);
+            console.error('Report submission failed:', error.message);
+            reply({ ok: false, message: 'We could not submit your report. Your chat is still open; please try again.' });
         }
     });
 
@@ -277,7 +466,7 @@ ${userQuery}`;
     // Keep the existing signal relay for the actual connection data
     socket.on('call-signal', (data) => {
         const roomId = rooms[socket.id];
-        if (roomId) {
+        if (roomId && isSafeRtcSignal(data)) {
             socket.to(roomId).emit('call-signal', data);
         }
     });
@@ -295,7 +484,7 @@ ${userQuery}`;
      */
     socket.on('send-voice', (data) => {
         const roomId = rooms[socket.id];
-        if (roomId) {
+        if (roomId && data && isSafeAudioDataUrl(data.blob)) {
             const message = { id: randomUUID(), type: 'audio', text: data.blob };
             socket.emit('receive-message', { ...message, sender: 'Me' });
             socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
@@ -334,6 +523,32 @@ ${userQuery}`;
         console.log('User disconnected:', socket.id);
     });
 });
+
+let shuttingDown = false;
+function gracefulShutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}; closing Promptly gracefully.`);
+    const forceExit = setTimeout(() => {
+        console.error('Graceful shutdown timed out.');
+        process.exit(1);
+    }, 10_000);
+    forceExit.unref();
+
+    io.close(async () => {
+        try {
+            if (pool) await pool.end();
+            clearTimeout(forceExit);
+            console.log('Promptly shutdown complete.');
+        } catch (error) {
+            console.error('Shutdown cleanup failed:', error.message);
+            process.exitCode = 1;
+        }
+    });
+}
+
+process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.once('SIGINT', () => gracefulShutdown('SIGINT'));
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {

@@ -7,7 +7,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="stylesheet" href="style.css?v=promptly-ai-unlock-1">
+    <link rel="stylesheet" href="style.css?v=promptly-reporting-1">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Toggle colour theme" title="Toggle theme">☀️</button>
@@ -42,7 +42,7 @@
             <span>🔥</span><span>✨</span><span>😮</span><span>😢</span>
         </div>
 
-        <form id="input-area" onsubmit="return false;">
+        <form id="input-area">
             <label for="image-input" id="image-btn" class="input-icon-btn" title="Share image" aria-label="Share image">＋</label>
             <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
             <button id="record-btn" class="input-icon-btn" type="button" title="Record voice note" aria-label="Record voice note">🎙</button>
@@ -52,7 +52,36 @@
         </form>
     </main>
 
+    <dialog id="report-dialog" aria-labelledby="report-title">
+        <form id="report-form" method="dialog">
+            <div class="report-kicker">COMMUNITY SAFETY</div>
+            <h2 id="report-title">Report this chat</h2>
+            <p class="report-intro">Tell us what happened. Reports are reviewed by a person, not automatically treated as proof.</p>
+            <label for="report-reason">What best describes the issue?</label>
+            <select id="report-reason" required>
+                <option value="" selected disabled>Choose a reason</option>
+                <option value="harassment">Harassment or bullying</option>
+                <option value="threats">Threats or intimidation</option>
+                <option value="sexual_content">Sexual or inappropriate content</option>
+                <option value="spam">Spam or scams</option>
+                <option value="impersonation">Impersonation</option>
+                <option value="other">Something else</option>
+            </select>
+            <div id="report-explanation-wrap" hidden>
+                <label for="report-explanation">Please explain what happened</label>
+                <textarea id="report-explanation" maxlength="1000" rows="4" placeholder="Add the details our moderation team should know…"></textarea>
+                <div class="report-counter"><span id="report-char-count">0</span>/1000</div>
+            </div>
+            <div class="report-privacy"><span aria-hidden="true">🔒</span><span>Submitting this report sends the recent text-only chat to our moderation team. Images and voice notes are not included. The chat will end.</span></div>
+            <p id="report-error" role="status" aria-live="polite"></p>
+            <div class="report-actions">
+                <button id="report-cancel" type="button" class="report-cancel">Cancel</button>
+                <button id="report-submit" type="submit" class="report-submit">Submit report</button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="/socket.io/socket.io.js"></script>
-    <script src="client.js?v=promptly-ai-unlock-1"></script>
+    <script src="client.js?v=promptly-reporting-1"></script>
 </body>
 </html>
