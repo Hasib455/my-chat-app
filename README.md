@@ -13,6 +13,10 @@ Promptly is a lightweight, real-time chat experience that matches people for one
 - Private Safety Desk for report review and retention management
 - Responsive dark/light chat interface
 
+## Install Promptly on your phone
+
+Promptly includes a web app manifest and can be added to your device's home screen. Open the live site in your browser, then use **Add to Home Screen** (Safari on iPhone/iPad: Share → Add to Home Screen; Chrome on Android: browser menu → Install app or Add to Home screen). The installed shortcut opens Promptly in a standalone app-style window. An internet connection is still required for live chat and calls.
+
 ## Runtime
 
 - Node.js 24 (same major as the Render runtime)
