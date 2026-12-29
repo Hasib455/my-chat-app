@@ -401,6 +401,7 @@ const reportSubmit = document.getElementById('report-submit');
 document.getElementById('report-btn').onclick = () => {
     reportForm.reset();
     reportError.textContent = '';
+    reportExplanation.required = false;
     reportExplanationWrap.hidden = true;
     document.getElementById('report-char-count').textContent = '0';
     reportDialog.showModal();
