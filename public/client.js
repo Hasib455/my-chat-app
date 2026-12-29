@@ -272,7 +272,8 @@ function addMessage(data) {
         let safeGif = false;
         try {
             const gifUrl = new URL(data.text);
-            safeGif = gifUrl.protocol === 'https:' && gifUrl.hostname === 'media.tenor.com' &&
+            safeGif = gifUrl.protocol === 'https:' && /^media\\d*\\.giphy\\.com$/i.test(gifUrl.hostname) &&
+                gifUrl.port === '' && gifUrl.username === '' && gifUrl.password === '' &&
                 gifUrl.pathname.toLowerCase().endsWith('.gif');
         } catch { safeGif = false; }
         if (safeGif) {
