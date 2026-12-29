@@ -37,6 +37,9 @@ test('WebRTC signaling accepts bounded SDP and ICE candidates only', () => {
     assert.equal(isSafeRtcSignal({ type: 'offer', sdp: 'v=0\\r\\n' }), true);
     assert.equal(isSafeRtcSignal({ type: 'pranswer', sdp: 'v=0' }), false);
     assert.equal(isSafeRtcSignal({ candidate: { candidate: 'candidate:1', sdpMLineIndex: 0 } }), true);
+    assert.equal(isSafeRtcSignal({ candidate: { candidate: 'candidate:1', sdpMLineIndex: 0, payload: 'x'.repeat(100_000) } }), false);
+    assert.equal(isSafeRtcSignal({ candidate: { candidate: 'candidate:1', sdpMLineIndex: 0 }, payload: 'x'.repeat(100_000) }), false);
+    assert.equal(isSafeRtcSignal({ sdp: { type: 'offer', sdp: 'v=0', payload: 'x'.repeat(100_000) } }), false);
     assert.equal(isSafeRtcSignal({ candidate: { candidate: 'x'.repeat(2049) } }), false);
     assert.equal(isSafeRtcSignal({ sdp: 'x'.repeat(20_001), type: 'offer' }), false);
     assert.equal(isSafeRtcSignal('not an object'), false);
