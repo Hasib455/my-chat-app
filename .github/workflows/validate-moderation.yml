@@ -23,8 +23,10 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Resolve and sync dependency lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Resolve dependencies and apply safe security updates
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
 
       - name: Install exact locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
