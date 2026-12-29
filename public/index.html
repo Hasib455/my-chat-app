@@ -1,64 +1,57 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="icon" type="image/png" href="favicon.png">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#080b14">
+    <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="style.css?v=promptly-refresh-1">
 </head>
 <body data-theme="dark">
+    <button id="theme-toggle" type="button" aria-label="Toggle colour theme" title="Toggle theme">☀️</button>
 
-    <!-- Theme Control -->
-    <button id="theme-toggle" class="fixed-corner-btn">🌙</button>
-
-    <!-- Welcome Screen -->
-    <div id="setup">
+    <main id="setup">
         <h1>Promptly</h1>
-        <input type="text" id="name-input" placeholder="Your Name">
-        <input type="text" id="interests-input" placeholder="Interests (comma separated)">
-        <button id="start-btn">Find a Stranger</button>
-    </div>
+        <input type="text" id="name-input" placeholder="Your name" maxlength="32" autocomplete="nickname" aria-label="Your name">
+        <input type="text" id="interests-input" placeholder="Interests (comma separated)" maxlength="160" aria-label="Your interests">
+        <button id="start-btn" type="button">Find a stranger <span aria-hidden="true">→</span></button>
+    </main>
 
-    <!-- Active Chat Screen -->
-    <div id="chat-container" style="display: none;">
-        <div id="chat-header">
+    <main id="chat-container" style="display: none;">
+        <header id="chat-header">
             <div id="partner-name">Stranger</div>
-            <div id="header-actions">
-                <button id="save-btn" title="Download Log">💾</button>
-                <button id="call-btn" title="Start Video Call">📹</button>
-                <button id="report-btn">Report</button>
-                <button id="leave-btn">Leave</button>
-            </div>
-        </div>
+            <nav id="header-actions" aria-label="Chat actions">
+                <button id="save-btn" type="button" title="Download chat" aria-label="Download chat">↓</button>
+                <button id="call-btn" type="button" title="Start video call" aria-label="Start video call">▣</button>
+                <button id="report-btn" type="button" title="Report user" aria-label="Report user">⚑</button>
+                <button id="leave-btn" type="button" title="Leave chat" aria-label="Leave chat">×</button>
+            </nav>
+        </header>
 
-        <div id="video-overlay">
+        <section id="video-overlay" aria-label="Video call">
             <video id="local-video" autoplay muted playsinline></video>
             <video id="remote-video" autoplay playsinline></video>
-            <div class="call-controls">
-                <button id="end-call-btn" class="end-call-btn">End Call</button>
-            </div>
-        </div>
+            <div class="call-controls"><button id="end-call-btn" class="end-call-btn" type="button">End call</button></div>
+        </section>
 
-        <div id="messages"></div>
-
-        <div id="emoji-bar">
+        <section id="messages" aria-live="polite" aria-label="Chat messages"></section>
+        <div id="emoji-bar" aria-label="Quick emoji">
             <span>😊</span><span>😂</span><span>❤️</span><span>👍</span>
             <span>🔥</span><span>✨</span><span>😮</span><span>😢</span>
         </div>
 
-       <div id="input-area">
-    <label for="image-input" id="image-btn" class="input-icon-btn">📷</label>
-    <input type="file" id="image-input" accept="image/*" style="display: none;">
-
-    <button id="record-btn" class="input-icon-btn">🎤</button>
-
-    <input type="text" id="msg-input" placeholder="Say something..." autocomplete="off">
-    <button id="send-btn">Send</button>
-</div>
-    </div>
+        <form id="input-area" onsubmit="return false;">
+            <label for="image-input" id="image-btn" class="input-icon-btn" title="Share image" aria-label="Share image">＋</label>
+            <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+            <button id="record-btn" class="input-icon-btn" type="button" title="Record voice note" aria-label="Record voice note">🎙</button>
+            <input type="text" id="msg-input" placeholder="Write a message..." autocomplete="off" aria-label="Write a message">
+            <button id="send-btn" type="button">Send <span aria-hidden="true">↗</span></button>
+        </form>
+    </main>
 
     <script src="/socket.io/socket.io.js"></script>
-    <script src="client.js?v=security-fix-2"></script>
+    <script src="client.js?v=promptly-refresh-1"></script>
 </body>
 </html>
