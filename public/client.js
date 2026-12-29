@@ -691,16 +691,18 @@ document.getElementById('call-btn').onclick = () => {
 startBtn.onclick = () => {
     const name = document.getElementById('name-input').value.trim();
     const interests = document.getElementById('interests-input').value.trim();
-    
-    if (!name) return alert("Please enter your name first!");
-    
-    // PERSISTENCE: Save name for next refresh
+    const adultConfirmed = document.getElementById('age-confirmation').checked;
+
+    if (!name) return alert('Please enter your name first.');
+    if (!adultConfirmed) return alert('Promptly is intended for adults aged 18 and over.');
+    if (!socket.connected) return alert('You are offline. Wait for the connection to return, then try again.');
+
     localStorage.setItem('Promptly-name', name);
     localStorage.setItem('Promptly-interests', interests);
-    
-    socket.emit('find-partner', { name, interests });
-    
-    startBtn.innerText = "Finding a partner...";
+
+    socket.emit('find-partner', { name, interests, adultConfirmed: true });
+
+    startBtn.innerText = 'Finding a partner…';
     startBtn.disabled = true;
 };
 
@@ -770,6 +772,12 @@ document.getElementById('send-btn').onclick = attemptSendMessage;
 /**
  * 7. SOCKET LISTENERS
  */
+socket.on('match-error', (data) => {
+    startBtn.disabled = false;
+    startBtn.innerHTML = 'Find a stranger <span aria-hidden="true">→</span>';
+    alert(data?.message || 'Could not start matching. Please try again.');
+});
+
 socket.on('chat-started', (data) => {
     setupDiv.style.display = 'none';
     chatContainer.style.display = 'flex';
