@@ -79,7 +79,9 @@ if (pool) {
         if (result.rowCount) console.log(`Purged ${result.rowCount} expired moderation report(s).`);
     }).catch((error) => console.error('Moderation retention cleanup failed:', error.message));
 
-    purgeReviewedReports();
+    moderationSchemaReady.then((ready) => {
+        if (ready) purgeReviewedReports();
+    });
     setInterval(purgeReviewedReports, 6 * 60 * 60 * 1000).unref();
 } else {
     console.warn('DATABASE_URL is not configured; report submission is disabled.');
