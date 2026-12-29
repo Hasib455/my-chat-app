@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { allowRateLimitedEvent } = require('../lib/socket-rate-limit');
+const { allowRateLimitedEvent, allowRateLimitedBurst } = require('../lib/socket-rate-limit');
 
 test('socket event limiter allows the first event and enforces the interval', () => {
     const state = {};
@@ -18,11 +18,21 @@ test('socket event limiter keeps independent event keys and rejects invalid inpu
     assert.equal(allowRateLimitedEvent(state, 'typingAt', -1, 1000), false);
 });
 
-test('call signaling and control events can use separate rate-limit windows', () => {
+test('call control events use separate rate-limit windows', () => {
     const caller = {};
-    assert.equal(allowRateLimitedEvent(caller, 'lastCallSignalAt', 25, 1000), true);
-    assert.equal(allowRateLimitedEvent(caller, 'lastCallSignalAt', 25, 1010), false);
-    assert.equal(allowRateLimitedEvent(caller, 'lastCallSignalAt', 25, 1025), true);
-    assert.equal(allowRateLimitedEvent(caller, 'lastCallResponseAt', 250, 1025), true);
-    assert.equal(allowRateLimitedEvent(caller, 'lastCancelCallAt', 250, 1025), true);
+    assert.equal(allowRateLimitedEvent(caller, 'lastCallDescriptionAt', 1000, 1000), true);
+    assert.equal(allowRateLimitedEvent(caller, 'lastCallDescriptionAt', 1000, 1500), false);
+    assert.equal(allowRateLimitedEvent(caller, 'lastCallResponseAt', 250, 1500), true);
+    assert.equal(allowRateLimitedEvent(caller, 'lastCancelCallAt', 250, 1500), true);
+});
+
+test('ICE candidate limiter allows an initial burst and refills gradually', () => {
+    const caller = {};
+    for (let i = 0; i < 40; i++) {
+        assert.equal(allowRateLimitedBurst(caller, 'candidates', 40, 20, 1000), true);
+    }
+    assert.equal(allowRateLimitedBurst(caller, 'candidates', 40, 20, 1000), false);
+    assert.equal(allowRateLimitedBurst(caller, 'candidates', 40, 20, 1050), true);
+    assert.equal(allowRateLimitedBurst(caller, 'candidates', 40, 20, 1100), true);
+    assert.equal(allowRateLimitedBurst(caller, 'candidates', 40, 20, 1100), false);
 });
