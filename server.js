@@ -10,6 +10,7 @@ const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtc
 const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('./lib/moderation-validation');
 const { allowRateLimitedEvent } = require('./lib/socket-rate-limit');
+const { CallRegistry } = require('./lib/call-registry');
 const { GoogleGenAI } = require("@google/genai");
 
 const ai = new GoogleGenAI({ 
@@ -50,6 +51,7 @@ const roomHistory = new Map();
 const roomImages = new Map();
 const roomAiUsage = new Map();
 const roomReportInFlight = new Set();
+const callRegistry = new CallRegistry(30_000);
 const AI_REQUEST_COOLDOWN_MS = 8_000;
 const AI_ROOM_LIMIT = 12;
 const AI_PROMPT_MAX_LENGTH = 1_200;
@@ -422,6 +424,7 @@ ${userQuery}`;
                 ]
             );
 
+            callRegistry.clearRoom(roomId);
             socket.data.reportSubmittedRoom = roomId;
             socket.data.reportTimes = [...recentReports, Date.now()];
             reply({ ok: true, message: 'Your report has been securely submitted. Thank you for helping keep Promptly safe.' });
@@ -472,38 +475,53 @@ ${userQuery}`;
 
     /**
      * FEATURE: WebRTC Signaling
+     * A room-scoped handshake prevents stale, duplicate, or unsolicited call signals.
      */
-    // Handle the initial request to start a call
-    socket.on('call-request', (data) => {
+    socket.on('call-request', (data, acknowledge) => {
+        const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
-        if (!allowRateLimitedEvent(socket.data, 'lastCallRequestAt', 5000)) return;
-        if (roomId) {
-            socket.to(roomId).emit('call-request', { from: users[socket.id] });
+        if (!roomId) return reply({ ok: false, reason: 'no-room' });
+        if (!allowRateLimitedEvent(socket.data, 'lastCallRequestAt', 5000)) {
+            return reply({ ok: false, reason: 'rate-limited' });
         }
+        const requestId = randomUUID();
+        const result = callRegistry.request(roomId, socket.id, requestId);
+        if (!result.ok) return reply({ ok: false, reason: result.reason });
+        socket.to(roomId).emit('call-request', { from: users[socket.id] || 'Your chat partner', requestId });
+        reply({ ok: true, requestId });
     });
 
-    // Handle the partner's answer (Accept/Decline)
-    socket.on('call-response', (data) => {
+    socket.on('call-response', (data, acknowledge) => {
+        const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
-        if (roomId && typeof data?.accepted === 'boolean') {
-            socket.to(roomId).emit('call-response', { accepted: data.accepted });
-        }
+        if (!roomId) return reply({ ok: false, reason: 'no-room' });
+        const result = callRegistry.respond(roomId, socket.id, data?.requestId, data?.accepted);
+        if (!result.ok) return reply({ ok: false, reason: result.reason });
+        io.to(result.callerId).emit('call-response', {
+            accepted: result.accepted,
+            requestId: data.requestId
+        });
+        reply({ ok: true, accepted: result.accepted });
     });
 
-    // Keep the existing signal relay for the actual connection data
+    socket.on('cancel-call', (data) => {
+        const roomId = rooms[socket.id];
+        if (!roomId) return;
+        const cancelled = callRegistry.cancel(roomId, socket.id, data?.requestId);
+        if (cancelled) socket.to(roomId).emit('call-cancelled', { requestId: cancelled.requestId });
+    });
+
     socket.on('call-signal', (data) => {
         const roomId = rooms[socket.id];
-        if (roomId && isSafeRtcSignal(data)) {
+        const call = roomId ? callRegistry.get(roomId) : null;
+        if (call?.status === 'accepted' && isSafeRtcSignal(data)) {
             socket.to(roomId).emit('call-signal', data);
         }
     });
 
-    // Handle call ending
     socket.on('end-call', () => {
         const roomId = rooms[socket.id];
-        if (roomId) {
-            socket.to(roomId).emit('end-call');
-        }
+        if (roomId && callRegistry.end(roomId)) socket.to(roomId).emit('end-call');
     });
 
     /**
@@ -538,6 +556,7 @@ ${userQuery}`;
             }
         }
 
+        if (roomId) callRegistry.clearRoom(roomId);
         if (roomId) roomHistory.delete(roomId);
         if (roomId) roomImages.delete(roomId);
         if (roomId) roomAiUsage.delete(roomId);

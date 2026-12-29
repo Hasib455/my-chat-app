@@ -7,7 +7,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="style.css?v=promptly-atelier-1">
+    <link rel="stylesheet" href="style.css?v=promptly-video-1">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Toggle colour theme" title="Toggle theme">☀️</button>
@@ -26,15 +26,17 @@
             <div id="partner-name">Stranger</div>
             <nav id="header-actions" aria-label="Chat actions">
                 <button id="save-btn" type="button" title="Download chat" aria-label="Download chat">↓</button>
-                <button id="call-btn" type="button" title="Start video call" aria-label="Start video call">▣</button>
+                <button id="call-btn" type="button" title="Start a video call" aria-label="Start a video call"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="6" width="13" height="12" rx="2"></rect><path d="m16 10 5-3v10l-5-3z"></path></svg><span>Video</span></button>
                 <button id="report-btn" type="button" title="Report user" aria-label="Report user">⚑</button>
                 <button id="leave-btn" type="button" title="Leave chat" aria-label="Leave chat">×</button>
             </nav>
         </header>
 
         <section id="video-overlay" aria-label="Video call">
-            <video id="local-video" autoplay muted playsinline></video>
             <video id="remote-video" autoplay playsinline></video>
+            <div id="remote-video-placeholder">Waiting for the other person to connect…</div>
+            <div id="call-status" role="status" aria-live="polite">Connecting securely…</div>
+            <video id="local-video" autoplay muted playsinline></video>
             <div class="call-controls"><button id="end-call-btn" class="end-call-btn" type="button">End call</button></div>
         </section>
 
