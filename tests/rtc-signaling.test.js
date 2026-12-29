@@ -46,5 +46,5 @@ test('local SDP is sent before any queued ICE candidates', () => {
     ]);
 
     queue.sendLocalCandidate({ candidate: 'candidate-3' }, send);
-    assert.equal(sent[3].candidate, 'candidate-3');
+    assert.equal(sent[3].candidate.candidate, 'candidate-3');
 });
