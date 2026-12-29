@@ -36,7 +36,8 @@ async function loadRtcConfig() {
 let chatHistory = [];
 let chatHistoryTrimmed = false;
 const MAX_VISIBLE_MESSAGES = 500;
-const MAX_SAVED_CHAT_ENTRIES = 1000; 
+const MAX_SAVED_CHAT_ENTRIES = 1000;
+const MAX_RETAINED_MEDIA_PREVIEWS = 20; 
 let isFocused = true;
 let unreadCount = 0;
 let typingTimeout;
@@ -216,6 +217,26 @@ function appendChatHistory(entry) {
     }
 }
 
+function trimRenderedMedia() {
+    const mediaNodes = messagesDiv.querySelectorAll('img, audio');
+    const overflow = Math.max(0, mediaNodes.length - MAX_RETAINED_MEDIA_PREVIEWS);
+    for (let index = 0; index < overflow; index += 1) {
+        const media = mediaNodes[index];
+        const kind = media.tagName === 'IMG' ? 'image' : 'voice note';
+        if (media.tagName === 'AUDIO') {
+            media.pause();
+            media.removeAttribute('src');
+            media.load();
+        } else {
+            media.removeAttribute('src');
+        }
+        const placeholder = document.createElement('span');
+        placeholder.className = 'media-memory-placeholder';
+        placeholder.textContent = `[${kind} preview cleared to save memory]`;
+        media.replaceWith(placeholder);
+    }
+}
+
 function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
     const msgDiv = document.createElement('div');
@@ -295,6 +316,7 @@ function addMessage(data) {
     const isAtBottom = (messagesDiv.scrollHeight - messagesDiv.clientHeight) <= (messagesDiv.scrollTop + threshold);
 
     messagesDiv.appendChild(msgDiv);
+    trimRenderedMedia();
     while (messagesDiv.children.length > MAX_VISIBLE_MESSAGES) {
         messagesDiv.firstElementChild?.remove();
     }
