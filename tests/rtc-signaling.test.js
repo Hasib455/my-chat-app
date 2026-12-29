@@ -1,0 +1,32 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const RtcSignalQueue = require('../public/rtc-signaling');
+
+test('RTC signals received before media permission are queued and replayed in order', async () => {
+    const queue = new RtcSignalQueue();
+    const applied = [];
+    queue.setApplySignal(async (signal) => {
+        await Promise.resolve();
+        applied.push(signal.type);
+    });
+
+    queue.receive({ type: 'offer' });
+    queue.receive({ type: 'candidate-1' });
+    queue.receive({ type: 'candidate-2' });
+    assert.deepEqual(applied, []);
+
+    queue.attach({ id: 'peer-connection' });
+    await queue.chain;
+    assert.deepEqual(applied, ['offer', 'candidate-1', 'candidate-2']);
+});
+
+test('RTC signal queue is bounded and reset clears stale call state', async () => {
+    const queue = new RtcSignalQueue();
+    for (let i = 0; i < 70; i++) queue.receive({ type: String(i) });
+    assert.equal(queue.pending.length, 64);
+    assert.equal(queue.pending[0].type, '6');
+
+    queue.reset();
+    assert.equal(queue.pending.length, 0);
+    assert.equal(queue.connection, null);
+});
