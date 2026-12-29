@@ -14,9 +14,12 @@ test('moderation schema stores reports and enforces evidence retention rules', a
     const transcript = [
         { sender: 'Reporter', text: 'A safe test message', createdAt: new Date().toISOString() }
     ];
+    const images = [
+        { sender: 'Test stranger', dataUrl: 'data:image/png;base64,aGVsbG8=', createdAt: new Date().toISOString() }
+    ];
     const pending = await pool.query(
-        'INSERT INTO moderation_reports (reporter_name, reported_name, reason, transcript) VALUES ($1, $2, $3, $4::jsonb) RETURNING id, status, delete_after, transcript',
-        ['Test reporter', 'Test stranger', 'harassment', JSON.stringify(transcript)]
+        'INSERT INTO moderation_reports (reporter_name, reported_name, reason, transcript, images) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb) RETURNING id, status, delete_after, transcript, images',
+        ['Test reporter', 'Test stranger', 'harassment', JSON.stringify(transcript), JSON.stringify(images)]
     );
     const pendingId = pending.rows[0].id;
     const keepPending = await pool.query(
@@ -30,6 +33,7 @@ test('moderation schema stores reports and enforces evidence retention rules', a
         assert.equal(pending.rows[0].delete_after, null);
         assert.equal(keepPending.rows[0].delete_after, null);
         assert.deepEqual(pending.rows[0].transcript, transcript);
+        assert.deepEqual(pending.rows[0].images, images);
 
         await assert.rejects(
             pool.query(
