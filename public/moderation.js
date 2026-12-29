@@ -1,0 +1,155 @@
+(() => {
+  const login = document.getElementById('login');
+  const workspace = document.getElementById('workspace');
+  const loginForm = document.getElementById('login-form');
+  const keyInput = document.getElementById('admin-key');
+  const loginError = document.getElementById('login-error');
+  const reportsEl = document.getElementById('reports');
+  const loadStatus = document.getElementById('load-status');
+  let token = sessionStorage.getItem('promptly-moderation-key') || '';
+  let filter = 'pending';
+
+  const labels = {
+    harassment: 'Harassment or bullying',
+    threats: 'Threats or intimidation',
+    sexual_content: 'Sexual or inappropriate content',
+    spam: 'Spam or scams',
+    impersonation: 'Impersonation',
+    other: 'Something else'
+  };
+  const make = (tag, className, value) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (value !== undefined) node.textContent = value;
+    return node;
+  };
+  const dateLabel = (value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? 'Unknown date' : date.toLocaleString();
+  };
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, ...(options.headers || {}) },
+      cache: 'no-store'
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Request failed.');
+    return data;
+  }
+  function showWorkspace() {
+    login.classList.add('hidden');
+    workspace.classList.remove('hidden');
+    loadReports();
+  }
+  function renderReport(report) {
+    const card = make('article', 'panel report');
+    const head = make('div', 'report-head');
+    const identity = make('div');
+    identity.append(make('h3', '', report.reported_name || 'Unknown user'));
+    identity.append(make('div', 'meta', 'Reported by ' + (report.reporter_name || 'Unknown') + ' · ' + dateLabel(report.created_at)));
+    head.append(identity, make('span', 'pill', report.status));
+    card.append(head);
+    card.append(make('div', 'reason', labels[report.reason] || 'Other report'));
+    if (report.explanation) card.append(make('p', 'explanation', report.explanation));
+
+    const details = make('details');
+    const summary = make('summary', '', 'Recent text conversation · ' + ((report.transcript || []).length) + ' messages');
+    const transcript = make('div', 'transcript');
+    (Array.isArray(report.transcript) ? report.transcript : []).forEach((entry) => {
+      const row = make('div', 'entry');
+      row.append(make('div', 'entry-head', ''));
+      const entryHead = row.querySelector('.entry-head');
+      entryHead.append(make('span', '', entry.sender || 'Stranger'), make('time', '', dateLabel(entry.createdAt)));
+      row.append(make('p', '', entry.text || ''));
+      transcript.append(row);
+    });
+    if (!transcript.childElementCount) transcript.append(make('p', 'meta', 'No text messages were captured.'));
+    details.append(summary, transcript);
+    card.append(details);
+
+    if (report.status === 'pending') {
+      const actions = make('div', 'actions');
+      const dismiss = make('button', 'danger', 'Dismiss');
+      const reviewed = make('button', 'secondary', 'Mark reviewed');
+      const actioned = make('button', 'primary', 'Action taken');
+      dismiss.type = reviewed.type = actioned.type = 'button';
+      dismiss.onclick = () => updateStatus(report.id, 'dismissed', dismiss);
+      reviewed.onclick = () => updateStatus(report.id, 'reviewed', reviewed);
+      actioned.onclick = () => updateStatus(report.id, 'actioned', actioned);
+      actions.append(dismiss, reviewed, actioned);
+      card.append(actions);
+    } else if (report.delete_after) {
+      card.append(make('div', 'meta', 'Scheduled for automatic deletion: ' + dateLabel(report.delete_after)));
+    }
+    return card;
+  }
+  async function loadReports() {
+    reportsEl.replaceChildren();
+    loadStatus.textContent = 'Loading…';
+    try {
+      const data = await api('/api/moderation/reports?status=' + encodeURIComponent(filter));
+      const reports = Array.isArray(data.reports) ? data.reports : [];
+      loadStatus.textContent = reports.length + (reports.length === 1 ? ' report' : ' reports');
+      if (!reports.length) {
+        const empty = make('div', 'panel empty');
+        empty.append(make('strong', '', filter === 'pending' ? 'All clear for now' : 'Nothing here yet'));
+        empty.append(make('span', '', filter === 'pending' ? 'New reports will appear here when someone submits one.' : 'No reports match this filter.'));
+        reportsEl.append(empty);
+        return;
+      }
+      reports.forEach((report) => reportsEl.append(renderReport(report)));
+    } catch (error) {
+      loadStatus.textContent = '';
+      if (/401|access/i.test(error.message)) lockDesk();
+      const empty = make('div', 'panel empty');
+      empty.append(make('strong', '', 'Could not load reports'));
+      empty.append(make('span', '', error.message));
+      reportsEl.append(empty);
+    }
+  }
+  async function updateStatus(id, status, button) {
+    button.disabled = true;
+    try {
+      await api('/api/moderation/reports/' + encodeURIComponent(id) + '/status', {
+        method: 'PATCH', body: JSON.stringify({ status })
+      });
+      await loadReports();
+    } catch (error) {
+      button.disabled = false;
+      loadStatus.textContent = error.message;
+    }
+  }
+  function lockDesk() {
+    token = '';
+    sessionStorage.removeItem('promptly-moderation-key');
+    workspace.classList.add('hidden');
+    login.classList.remove('hidden');
+    keyInput.value = '';
+    loginError.textContent = '';
+    reportsEl.replaceChildren();
+  }
+  loginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    token = keyInput.value.trim();
+    loginError.textContent = '';
+    try {
+      await api('/api/moderation/reports?status=pending');
+      sessionStorage.setItem('promptly-moderation-key', token);
+      showWorkspace();
+    } catch (error) {
+      token = '';
+      loginError.textContent = error.message === 'Moderation access is unavailable.' ? 'The moderation key is not configured on the server.' : 'That key was not accepted.';
+    }
+  });
+  document.querySelectorAll('[data-filter]').forEach((button) => {
+    button.addEventListener('click', () => {
+      filter = button.dataset.filter;
+      document.querySelectorAll('[data-filter]').forEach((tab) => tab.setAttribute('aria-pressed', String(tab === button)));
+      loadReports();
+    });
+  });
+  document.getElementById('refresh').onclick = loadReports;
+  document.getElementById('logout').onclick = lockDesk;
+  if (token) showWorkspace();
+})();
