@@ -11,9 +11,6 @@ const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript } = require('./lib/moderation-validation');
 const { GoogleGenAI } = require("@google/genai");
 
-// Debugging check: this will print 'true' if the key loaded correctly
-console.log("API Key loaded:", !!process.env.GOOGLE_API_KEY);
-
 const ai = new GoogleGenAI({ 
     apiKey: process.env.GOOGLE_API_KEY // Ensure this variable name matches your .env file
 });
