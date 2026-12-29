@@ -226,6 +226,8 @@
       token = '';
       if (error.status === 401) {
         loginError.textContent = 'That key was not accepted. Check the key in Render and try again.';
+      } else if (error.status === 429) {
+        loginError.textContent = 'Too many unsuccessful attempts. Wait a little before trying again.';
       } else if (error.status === 503 && error.message === 'Moderation access is unavailable.') {
         loginError.textContent = 'The moderation key is not configured on the server.';
       } else if (error.status === 503) {
