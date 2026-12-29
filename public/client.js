@@ -15,6 +15,9 @@ let chatHistory = [];
 let isFocused = true;
 let unreadCount = 0;
 let typingTimeout;
+let isSearching = false;
+const searchStatus = document.getElementById('search-status');
+const cancelSearchBtn = document.getElementById('cancel-search-btn');
 
 // DOM Elements
 const setupDiv = document.getElementById('setup');
@@ -332,6 +335,7 @@ document.getElementById('call-btn').onclick = () => {
  * 6. CORE CHAT CONTROLS
  */
 startBtn.onclick = () => {
+    if (isSearching) return;
     const name = document.getElementById('name-input').value.trim();
     const interests = document.getElementById('interests-input').value.trim();
     
@@ -342,8 +346,18 @@ startBtn.onclick = () => {
     
     socket.emit('find-partner', { name, interests });
     
-    startBtn.innerText = "Finding a partner...";
+    isSearching = true;
+    startBtn.innerText = "Searching…";
     startBtn.disabled = true;
+    cancelSearchBtn.hidden = false;
+    searchStatus.textContent = 'Finding someone for you…';
+};
+
+cancelSearchBtn.onclick = () => {
+    if (!isSearching) return;
+    socket.emit('cancel-search');
+    cancelSearchBtn.disabled = true;
+    searchStatus.textContent = 'Cancelling search…';
 };
 
 // Typing indicator emission
@@ -365,7 +379,31 @@ msgInput.onkeypress = (e) => { if (e.key === 'Enter') attemptSendMessage(); };
 /**
  * 7. SOCKET LISTENERS
  */
+socket.on('searching', (data) => {
+    if (isSearching) searchStatus.textContent = data.message;
+});
+
+socket.on('search-cancelled', () => {
+    isSearching = false;
+    startBtn.disabled = false;
+    startBtn.innerHTML = 'Find a stranger <span aria-hidden="true">→</span>';
+    cancelSearchBtn.hidden = true;
+    cancelSearchBtn.disabled = false;
+    searchStatus.textContent = 'Search cancelled. You can try again whenever you’re ready.';
+});
+
+socket.on('search-error', (data) => {
+    isSearching = false;
+    startBtn.disabled = false;
+    startBtn.innerHTML = 'Find a stranger <span aria-hidden="true">→</span>';
+    cancelSearchBtn.hidden = true;
+    searchStatus.textContent = data.message || 'Something went wrong. Please try again.';
+});
+
 socket.on('chat-started', (data) => {
+    isSearching = false;
+    searchStatus.textContent = '';
+    cancelSearchBtn.hidden = true;
     setupDiv.style.display = 'none';
     chatContainer.style.display = 'flex';
 
@@ -411,8 +449,19 @@ socket.on('display-typing', () => {
 });
 
 socket.on('partner-left', () => {
+    endCall(false);
     alert("The stranger has disconnected.");
     location.reload();
+});
+
+socket.on('connect', () => {
+    if (isSearching) {
+        isSearching = false;
+        startBtn.disabled = false;
+        startBtn.innerHTML = 'Find a stranger <span aria-hidden="true">→</span>';
+        cancelSearchBtn.hidden = true;
+        searchStatus.textContent = 'Connection restored. Start a new search when you’re ready.';
+    }
 });
 
 socket.on('call-request', (data) => {
