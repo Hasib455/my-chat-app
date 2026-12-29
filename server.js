@@ -11,6 +11,7 @@ const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('./lib/moderation-validation');
 const { allowRateLimitedEvent } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
+const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { GoogleGenAI } = require("@google/genai");
 
@@ -26,6 +27,23 @@ app.use(express.json({ limit: '2kb' }));
 
 // Lightweight platform health check: chat remains healthy even if optional report storage is offline.
 app.get('/healthz', (_req, res) => res.status(200).type('text/plain').send('ok'));
+
+// TURN REST credentials are short-lived and generated server-side; the shared secret never reaches browsers.
+app.get('/api/rtc-config', createRateLimiter({
+    limit: 60,
+    windowMs: 60 * 1000,
+    message: 'Too many connection configuration requests. Please wait a moment.'
+}), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Vary', 'Cookie');
+    return res.json({
+        iceServers: buildRtcIceServers({
+            turnUrls: process.env.PROMPTLY_TURN_URLS || '',
+            sharedSecret: process.env.PROMPTLY_TURN_SHARED_SECRET || '',
+            ttlSeconds: 600
+        })
+    });
+});
 const server = http.createServer(app);
 
 /** 
