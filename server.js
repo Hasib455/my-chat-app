@@ -7,6 +7,7 @@ const fs = require('fs');
 const { randomUUID, timingSafeEqual } = require('crypto');
 const { Pool } = require('pg');
 const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtcSignal } = require('./lib/realtime-validation');
+const { securityHeaders } = require('./lib/security-headers');
 const { GoogleGenAI } = require("@google/genai");
 
 // Debugging check: this will print 'true' if the key loaded correctly
@@ -17,20 +18,7 @@ const ai = new GoogleGenAI({
 });
 const app = express();
 app.disable('x-powered-by');
-app.use((req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
-    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
-    if (req.secure || forwardedProto === 'https') {
-        res.setHeader('Strict-Transport-Security', 'max-age=31536000');
-    }
-    if (req.path.startsWith('/api/moderation/')) {
-        res.setHeader('Cache-Control', 'no-store');
-    }
-    next();
-});
+app.use(securityHeaders);
 app.use(express.json({ limit: '2kb' }));
 const server = http.createServer(app);
 
