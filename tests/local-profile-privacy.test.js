@@ -17,3 +17,9 @@ test('clear-saved-profile removes only the saved name and interests', () => {
     assert.match(client, /localStorage\.removeItem\('Promptly-interests'\)/);
     assert.match(client, /savedProfileStatus\.textContent = 'Your saved name and interests were cleared from this device\.'/);
 });
+
+test('privacy notice explains how to clear locally saved profile details', () => {
+    const privacy = fs.readFileSync(path.join(publicDir, 'privacy.html'), 'utf8');
+    assert.match(privacy, /“Clear saved details” control/);
+    assert.match(privacy, /does not change your theme preference/);
+});
