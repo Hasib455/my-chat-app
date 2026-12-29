@@ -33,7 +33,11 @@ async function loadRtcConfig() {
     }
     return fallbackRtcConfig;
 }
-let chatHistory = []; 
+let chatHistory = [];
+let chatHistoryTrimmed = false;
+const MAX_VISIBLE_MESSAGES = 500;
+const MAX_SAVED_CHAT_ENTRIES = 1000;
+const MAX_RETAINED_MEDIA_PREVIEWS = 20; 
 let isFocused = true;
 let unreadCount = 0;
 let typingTimeout;
@@ -205,6 +209,34 @@ function renderMarkdown(container, source) {
 /**
  * 3. MESSAGE RENDERING & SMART SCROLL
  */
+function appendChatHistory(entry) {
+    chatHistory.push(entry);
+    if (chatHistory.length > MAX_SAVED_CHAT_ENTRIES) {
+        chatHistory.splice(0, chatHistory.length - MAX_SAVED_CHAT_ENTRIES);
+        chatHistoryTrimmed = true;
+    }
+}
+
+function trimRenderedMedia() {
+    const mediaNodes = messagesDiv.querySelectorAll('img, audio');
+    const overflow = Math.max(0, mediaNodes.length - MAX_RETAINED_MEDIA_PREVIEWS);
+    for (let index = 0; index < overflow; index += 1) {
+        const media = mediaNodes[index];
+        const kind = media.tagName === 'IMG' ? 'image' : 'voice note';
+        if (media.tagName === 'AUDIO') {
+            media.pause();
+            media.removeAttribute('src');
+            media.load();
+        } else {
+            media.removeAttribute('src');
+        }
+        const placeholder = document.createElement('span');
+        placeholder.className = 'media-memory-placeholder';
+        placeholder.textContent = `[${kind} preview cleared to save memory]`;
+        media.replaceWith(placeholder);
+    }
+}
+
 function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
     const msgDiv = document.createElement('div');
@@ -227,10 +259,10 @@ function addMessage(data) {
             img.style.borderRadius = '12px';
             img.style.display = 'block';
             msgDiv.appendChild(img);
-            chatHistory.push(`${data.sender} [${timeStr}]: (Image)`);
+            appendChatHistory(`${data.sender} [${timeStr}]: (Image)`);
         } else {
             msgDiv.textContent = '[Unsupported image]';
-            chatHistory.push(`${data.sender} [${timeStr}]: (Unsupported image)`);
+            appendChatHistory(`${data.sender} [${timeStr}]: (Unsupported image)`);
         }
     } else if (data.type === 'audio') {
         const audio = document.createElement('audio');
@@ -239,17 +271,17 @@ function addMessage(data) {
             audio.controls = true;
             audio.src = data.text;
             msgDiv.appendChild(audio);
-            chatHistory.push(`${data.sender} [${timeStr}]: (Voice Note)`);
+            appendChatHistory(`${data.sender} [${timeStr}]: (Voice Note)`);
         } else {
             msgDiv.textContent = '[Unsupported voice note]';
-            chatHistory.push(`${data.sender} [${timeStr}]: (Unsupported voice note)`);
+            appendChatHistory(`${data.sender} [${timeStr}]: (Unsupported voice note)`);
         }
     } else {
         const messageText = document.createElement('div');
         renderMarkdown(messageText, typeof data.text === 'string' ? data.text : '');
         messageText.className = 'message-content';
         msgDiv.appendChild(messageText);
-        chatHistory.push(`${data.sender} [${timeStr}]: ${messageText.textContent}`);
+        appendChatHistory(`${data.sender} [${timeStr}]: ${messageText.textContent}`);
     }
 
     const timestamp = document.createElement('span');
@@ -284,6 +316,10 @@ function addMessage(data) {
     const isAtBottom = (messagesDiv.scrollHeight - messagesDiv.clientHeight) <= (messagesDiv.scrollTop + threshold);
 
     messagesDiv.appendChild(msgDiv);
+    trimRenderedMedia();
+    while (messagesDiv.children.length > MAX_VISIBLE_MESSAGES) {
+        messagesDiv.firstElementChild?.remove();
+    }
 
     if (isAtBottom) {
         messagesDiv.scrollTop = messagesDiv.scrollHeight;
@@ -574,7 +610,10 @@ socket.on('end-call', () => {
  */
 document.getElementById('save-btn').onclick = () => {
     if (chatHistory.length === 0) return alert("No messages to save yet.");
-    const logContent = chatHistory.join('\n');
+    const logContent = [
+        ...(chatHistoryTrimmed ? ['[Earlier messages omitted to keep this download lightweight.]'] : []),
+        ...chatHistory
+    ].join('\n');
     const blob = new Blob([logContent], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -801,6 +840,7 @@ socket.on('chat-started', (data) => {
     }
 
     chatHistory = [startMsg];
+    chatHistoryTrimmed = false;
 });
 
 socket.on('receive-message', (data) => {
