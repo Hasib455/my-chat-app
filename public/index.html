@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="style.css?v=promptly-resilience-1">
 </head>
 <body data-theme="dark">
-    <button id="theme-toggle" type="button" aria-label="Toggle colour theme" title="Toggle theme">☀️</button>
+    <button id="theme-toggle" type="button" aria-label="Open appearance settings" title="Appearance">✦</button>
 
     <main id="setup">
         <h1>Promptly</h1>
@@ -68,6 +68,7 @@
         <form id="input-area">
             <button id="image-btn" class="input-icon-btn" type="button" title="Share image" aria-label="Share image">＋</button>
             <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+            <button id="gif-btn" class="input-icon-btn gif-launch-btn" type="button" title="Search GIFs" aria-label="Search GIFs">GIF</button>
             <button id="record-btn" class="input-icon-btn" type="button" title="Record voice note" aria-label="Record voice note">🎙</button>
             <input type="text" id="msg-input" placeholder="Message… type @ for AI" autocomplete="off" aria-label="Write a message">
             <div id="ai-mention-menu" role="listbox" aria-label="Mention suggestions" hidden><button type="button" data-ai-mention role="option"><span class="mention-avatar">✦</span><span class="mention-copy"><strong>Promptly AI</strong><small>Ask the AI in this chat</small></span><kbd>@ai</kbd></button></div>
@@ -102,6 +103,40 @@
                 <button id="report-submit" type="submit" class="report-submit">Submit report</button>
             </div>
         </form>
+    </dialog>
+
+
+    <dialog id="appearance-dialog" class="promptly-dialog" aria-labelledby="appearance-title">
+        <section class="appearance-panel">
+            <div class="dialog-topline"><div><span class="dialog-eyebrow">MAKE IT YOURS</span><h2 id="appearance-title">Your space</h2></div><button class="dialog-close" type="button" data-close-dialog="appearance-dialog" aria-label="Close appearance settings">×</button></div>
+            <p class="dialog-description">Choose a colour mood and a backdrop. These preferences stay on this device.</p>
+            <div class="appearance-section-heading"><span>Colour themes</span><span class="appearance-hint">Five curated palettes</span></div>
+            <div class="palette-grid" role="group" aria-label="Choose a colour theme">
+                <button class="palette-card is-selected" type="button" data-palette-choice="atelier" aria-pressed="true"><span class="palette-swatch swatch-atelier"></span><strong>Atelier</strong><small>Warm champagne</small></button>
+                <button class="palette-card" type="button" data-palette-choice="midnight" aria-pressed="false"><span class="palette-swatch swatch-midnight"></span><strong>Midnight</strong><small>Electric blue</small></button>
+                <button class="palette-card" type="button" data-palette-choice="aurora" aria-pressed="false"><span class="palette-swatch swatch-aurora"></span><strong>Aurora</strong><small>Arctic teal</small></button>
+                <button class="palette-card" type="button" data-palette-choice="rose" aria-pressed="false"><span class="palette-swatch swatch-rose"></span><strong>Rose</strong><small>Soft berry</small></button>
+                <button class="palette-card" type="button" data-palette-choice="forest" aria-pressed="false"><span class="palette-swatch swatch-forest"></span><strong>Forest</strong><small>Deep emerald</small></button>
+            </div>
+            <div class="appearance-divider"></div>
+            <div class="appearance-section-heading"><span>Personal backdrop</span><span class="appearance-hint">Only stored on your device</span></div>
+            <label class="wallpaper-picker" for="wallpaper-input"><span class="wallpaper-icon">▧</span><span><strong>Choose your own image</strong><small>JPG, PNG or WebP · automatically optimised</small></span><span class="wallpaper-browse">Browse</span></label>
+            <input id="wallpaper-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+            <div class="wallpaper-actions"><button id="remove-wallpaper" type="button" class="quiet-action">Remove backdrop</button><button id="theme-mode-toggle" type="button" class="quiet-action">Switch to light mode</button></div>
+            <p class="appearance-footnote">Your backdrop is never uploaded to Promptly or shared with your chat partner.</p>
+        </section>
+    </dialog>
+
+    <dialog id="gif-dialog" class="promptly-dialog gif-dialog" aria-labelledby="gif-title">
+        <section class="gif-panel">
+            <div class="dialog-topline"><div><span class="dialog-eyebrow">SAY IT WITH A GIF</span><h2 id="gif-title">Find a reaction</h2></div><button class="dialog-close" type="button" data-close-dialog="gif-dialog" aria-label="Close GIF picker">×</button></div>
+            <form id="gif-search-form" class="gif-search-form">
+                <span aria-hidden="true">⌕</span><input id="gif-search-input" type="search" maxlength="80" placeholder="Search reactions, moods, memes…" autocomplete="off" aria-label="Search GIFs"><button type="submit">Search</button>
+            </form>
+            <p id="gif-status" class="gif-status" role="status" aria-live="polite">Search for a mood, reaction or moment.</p>
+            <div id="gif-results" class="gif-results" role="list" aria-label="GIF search results"></div>
+            <div class="gif-attribution">GIFs powered by Tenor</div>
+        </section>
     </dialog>
 
     <script src="/socket.io/socket.io.js"></script>
