@@ -187,10 +187,20 @@ app.get('/api/moderation/reports', async (req, res) => {
     const status = typeof req.query.status === 'string' ? req.query.status : 'pending';
     const allowedStatuses = new Set(['pending', 'reviewed', 'dismissed', 'actioned', 'all']);
     if (!allowedStatuses.has(status)) return res.status(400).json({ error: 'Invalid report status.' });
+    const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
     try {
-        const result = status === 'all'
-            ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, jsonb_array_length(images)::int AS image_count, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
-            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, jsonb_array_length(images)::int AS image_count, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
+        const select = 'SELECT id, reporter_name, reported_name, reason, explanation, jsonb_array_length(transcript)::int AS transcript_count, jsonb_array_length(images)::int AS image_count, status, created_at, reviewed_at, delete_after FROM moderation_reports';
+        const searchClause = ' AND (reporter_name ILIKE $2 OR reported_name ILIKE $2 OR reason ILIKE $2 OR COALESCE(explanation, \'\') ILIKE $2 OR transcript::text ILIKE $2)';
+        let result;
+        if (status === 'all') {
+            result = search
+                ? await pool.query(select + ' WHERE reporter_name ILIKE $1 OR reported_name ILIKE $1 OR reason ILIKE $1 OR COALESCE(explanation, \'\') ILIKE $1 OR transcript::text ILIKE $1 ORDER BY created_at DESC LIMIT 100', [`%${search}%`])
+                : await pool.query(select + ' ORDER BY created_at DESC LIMIT 100');
+        } else {
+            result = search
+                ? await pool.query(select + ' WHERE status = $1' + searchClause + ' ORDER BY created_at DESC LIMIT 100', [status, `%${search}%`])
+                : await pool.query(select + ' WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
+        }
         const summaryResult = await pool.query(
             "SELECT status, COUNT(*)::int AS count FROM moderation_reports GROUP BY status"
         );
@@ -210,15 +220,18 @@ app.get('/api/moderation/reports/:id/evidence', async (req, res) => {
     if (!isValidReportId(req.params.id)) return res.status(400).json({ error: 'Invalid report ID.' });
     try {
         const result = await pool.query(
-            'SELECT images FROM moderation_reports WHERE id = $1',
+            'SELECT transcript, images FROM moderation_reports WHERE id = $1',
             [req.params.id]
         );
         if (!result.rowCount) return res.status(404).json({ error: 'Report not found.' });
         res.setHeader('Cache-Control', 'no-store');
-        return res.json({ images: result.rows[0].images || [] });
+        return res.json({
+            transcript: result.rows[0].transcript || [],
+            images: result.rows[0].images || []
+        });
     } catch (error) {
         console.error('Moderation evidence retrieval failed:', error.message);
-        return res.status(500).json({ error: 'Could not load image evidence.' });
+        return res.status(500).json({ error: 'Could not load conversation evidence.' });
     }
 });
 
