@@ -53,6 +53,7 @@ jobs:
         run: |
           node --check server.js
           node --check public/client.js
+          node --check public/rtc-signaling.js
           node --check public/moderation.js
 
       - name: Test moderation database schema
