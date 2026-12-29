@@ -13,3 +13,9 @@ test('GIF messages accept only HTTPS GIPHY media URLs', () => {
     assert.equal(isSafeGiphyMediaUrl('https://user:pass@media.giphy.com/a.gif'), false);
     assert.equal(isSafeGiphyMediaUrl('x'.repeat(2049)), false);
 });
+
+test('chat renderer accepts GIPHY media hosts rather than legacy Tenor-only hosts', () => {
+    const clientSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/client.js'), 'utf8');
+    assert.match(clientSource, /media\\\\d\*\\\\\.giphy\\\\\.com/);
+    assert.doesNotMatch(clientSource, /media\\.tenor\\.com/);
+});
