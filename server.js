@@ -43,13 +43,25 @@ io.on('connection', (socket) => {
      * FEATURE: Interest-Based Matching
      */
     socket.on('find-partner', (data) => {
-        // Store user display name
-        users[socket.id] = data.name || "Stranger";
-        
-        // Parse interests into a clean array
-        const userInterests = data.interests 
-            ? data.interests.toLowerCase().split(',').map(i => i.trim()).filter(i => i !== "") 
-            : [];
+        if (!data || typeof data.name !== 'string' || typeof data.interests !== 'string') {
+            socket.emit('search-error', { message: 'Please enter a valid name and interests.' });
+            return;
+        }
+
+        const name = data.name.trim().slice(0, 32);
+        if (!name) {
+            socket.emit('search-error', { message: 'Please enter your name first.' });
+            return;
+        }
+
+        // A socket can only occupy one matchmaking state at a time.
+        if (rooms[socket.id]) return;
+        waitingUsers = waitingUsers.filter(user => user.id !== socket.id);
+        users[socket.id] = name;
+
+        const userInterests = data.interests
+            .slice(0, 160).toLowerCase().split(',').map(i => i.trim()).filter(Boolean).slice(0, 12);
+        socket.emit('searching', { message: 'Looking for someone to chat with…' });
 
         // Look for a partner with at least one matching interest
         let partnerIndex = waitingUsers.findIndex(u => 
@@ -100,12 +112,19 @@ io.on('connection', (socket) => {
         }
     });
 
+    socket.on('cancel-search', () => {
+        const wasWaiting = waitingUsers.some(user => user.id === socket.id);
+        waitingUsers = waitingUsers.filter(user => user.id !== socket.id);
+        if (wasWaiting) socket.emit('search-cancelled');
+    });
+
     /**
      * FEATURE: Messaging (Text & Images)
      */
     socket.on('send-message', async (data) => {
         const roomId = rooms[socket.id];
-        if (!roomId) return;
+        if (!roomId || !data || typeof data.text !== 'string') return;
+        if (!['text', 'image'].includes(data.type) || data.text.length > 8_000_000) return;
 
         // 1. Send the original message to both users first
         const message = { id: randomUUID(), type: data.type, text: data.text };
