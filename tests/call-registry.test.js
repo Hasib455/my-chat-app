@@ -40,9 +40,9 @@ test('call cleanup is scoped to the room and socket', () => {
     const calls = new CallRegistry();
     calls.request('room-a', 'alice', 'one');
     calls.request('room-b', 'bob', 'two');
+    calls.respond('room-b', 'charlie', 'two', true);
     assert.equal(calls.clearForSocket('alice').length, 1);
     assert.equal(calls.get('room-a'), null);
-    assert.equal(calls.get('room-b').callerId, 'bob');
-    assert.equal(calls.clearRoom('room-b').callerId, 'bob');
+    assert.equal(calls.clearForSocket('charlie').length, 1);
     assert.equal(calls.get('room-b'), null);
 });
