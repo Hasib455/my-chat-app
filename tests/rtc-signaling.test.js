@@ -48,3 +48,18 @@ test('local SDP is sent before any queued ICE candidates', () => {
     queue.sendLocalCandidate({ candidate: 'candidate-3' }, send);
     assert.equal(sent[3].candidate.candidate, 'candidate-3');
 });
+
+
+test('incoming RTC signals are applied sequentially when handlers are asynchronous', async () => {
+    const queue = new RtcSignalQueue();
+    const applied = [];
+    queue.setApplySignal(async (signal) => {
+        await new Promise(resolve => setTimeout(resolve, signal.delay));
+        applied.push(signal.type);
+    });
+    queue.attach({ id: 'peer-connection' });
+    queue.receive({ type: 'offer', delay: 10 });
+    queue.receive({ type: 'candidate', delay: 0 });
+    await queue.chain;
+    assert.deepEqual(applied, ['offer', 'candidate']);
+});
