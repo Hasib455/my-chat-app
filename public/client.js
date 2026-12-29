@@ -120,28 +120,50 @@ function addMessage(data) {
     // Generate Current Timestamp
     const now = new Date();
     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const timestampHTML = `<span class="timestamp" style="display:block; font-size:0.7rem; margin-top:5px; opacity:0.6;">${timeStr}</span>`;
 
+    // Never parse chat content as HTML. Messages are untrusted user input.
     if (data.type === 'image') {
         const img = document.createElement('img');
-        img.src = data.text;
-        img.style.maxWidth = '100%';
-        img.style.borderRadius = '12px';
-        img.style.display = 'block';
-        msgDiv.appendChild(img);
-        msgDiv.innerHTML += timestampHTML;
-        chatHistory.push(`${data.sender} [${timeStr}]: (Image)`);
+        if (typeof data.text === 'string' &&
+            /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data.text)) {
+            img.src = data.text;
+            img.alt = 'Shared image';
+            img.style.maxWidth = '100%';
+            img.style.borderRadius = '12px';
+            img.style.display = 'block';
+            msgDiv.appendChild(img);
+            chatHistory.push(`${data.sender} [${timeStr}]: (Image)`);
+        } else {
+            msgDiv.textContent = '[Unsupported image]';
+            chatHistory.push(`${data.sender} [${timeStr}]: (Unsupported image)`);
+        }
     } else if (data.type === 'audio') {
         const audio = document.createElement('audio');
-        audio.controls = true;
-        audio.src = data.text; // The base64/blob string
-        msgDiv.appendChild(audio);
-        msgDiv.innerHTML += timestampHTML;
-        chatHistory.push(`${data.sender} [${timeStr}]: (Voice Note)`);
+        if (typeof data.text === 'string' &&
+            /^data:audio\/(?:ogg|webm|mpeg|wav|mp4)(?:;[^,]*)?;base64,/i.test(data.text)) {
+            audio.controls = true;
+            audio.src = data.text;
+            msgDiv.appendChild(audio);
+            chatHistory.push(`${data.sender} [${timeStr}]: (Voice Note)`);
+        } else {
+            msgDiv.textContent = '[Unsupported voice note]';
+            chatHistory.push(`${data.sender} [${timeStr}]: (Unsupported voice note)`);
+        }
     } else {
-        msgDiv.innerHTML = `<div>${data.text}</div>${timestampHTML}`;
-        chatHistory.push(`${data.sender} [${timeStr}]: ${data.text}`);
+        const messageText = document.createElement('div');
+        messageText.textContent = typeof data.text === 'string' ? data.text : '';
+        msgDiv.appendChild(messageText);
+        chatHistory.push(`${data.sender} [${timeStr}]: ${messageText.textContent}`);
     }
+
+    const timestamp = document.createElement('span');
+    timestamp.className = 'timestamp';
+    timestamp.style.display = 'block';
+    timestamp.style.fontSize = '0.7rem';
+    timestamp.style.marginTop = '5px';
+    timestamp.style.opacity = '0.6';
+    timestamp.textContent = timeStr;
+    msgDiv.appendChild(timestamp);
 
     // Unread Count logic
     if (!isFocused && side === 'stranger') {
