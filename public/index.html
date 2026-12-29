@@ -7,16 +7,18 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="stylesheet" href="style.css?v=promptly-reporting-1">
+    <link rel="stylesheet" href="style.css?v=promptly-safety-refresh-1">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Toggle colour theme" title="Toggle theme">☀️</button>
 
     <main id="setup">
         <h1>Promptly</h1>
+        <p class="setup-intro">Meet someone new. Start with a shared interest, or let a random connection surprise you.</p>
         <input type="text" id="name-input" placeholder="Your name" maxlength="32" autocomplete="nickname" aria-label="Your name">
         <input type="text" id="interests-input" placeholder="Interests (comma separated)" maxlength="160" aria-label="Your interests">
         <button id="start-btn" type="button">Find a stranger <span aria-hidden="true">→</span></button>
+        <p class="setup-note"><span aria-hidden="true">✦</span> No account needed · Choose a name · Leave whenever you like</p>
     </main>
 
     <main id="chat-container" style="display: none;">
