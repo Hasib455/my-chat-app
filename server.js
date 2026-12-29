@@ -228,7 +228,7 @@ app.patch('/api/moderation/reports/:id/status', async (req, res) => {
 });
 
 io.on('connection', (socket) => {
-    console.log('A user connected:', socket.id);
+    console.log('Realtime client connected.');
 
     /**
      * FEATURE: Interest-Based Matching
@@ -283,7 +283,7 @@ io.on('connection', (socket) => {
                 sharedInterests: shared 
             });
             
-            console.log(`Matched: ${users[socket.id]} and ${users[partner.id]}`);
+            console.log('A new chat room was matched.');
         } else {
             // No match yet, add to queue
             const alreadyWaiting = waitingUsers.find(u => u.id === socket.id);
@@ -641,7 +641,7 @@ ${userQuery}`;
         delete users[socket.id];
         delete rooms[socket.id];
         
-        console.log('User disconnected:', socket.id);
+        console.log('Realtime client disconnected.');
     });
 });
 
