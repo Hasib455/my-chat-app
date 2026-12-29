@@ -15,7 +15,7 @@ Promptly is a lightweight, real-time chat experience that matches people for one
 
 ## Runtime
 
-- Node.js (CI validates on Node 22)
+- Node.js 24 (same major as the Render runtime)
 - Express 5 and Socket.IO 4
 - PostgreSQL (Neon is supported) for moderation reports
 - Render web service deployment
