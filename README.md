@@ -6,6 +6,7 @@ Promptly is a lightweight, real-time chat experience that matches people for one
 
 - Interest-based matchmaking with random fallback
 - Real-time text chat, image sharing, voice notes, and peer-to-peer video calls
+- Adult-only access confirmation, community safety rules, privacy notice and terms of use
 - Message reactions and a shared AI assistant using Gemini
 - Optional private AI unlock and per-room usage guardrails
 - User-submitted moderation reports with bounded recent text and image evidence
@@ -30,6 +31,8 @@ Configure these in the hosting provider, not in source control:
 | `GOOGLE_API_KEY` | Optional | Gemini-powered shared assistant |
 | `PROMPTLY_AI_UNLOCK_CODE` | Optional | Private room AI usage unlock |
 | `PROMPTLY_MODERATION_ADMIN_KEY` | Recommended with database | Private Safety Desk access |
+| `PROMPTLY_TURN_URLS` | Optional | Comma-separated TURN/TURNS relay URLs |
+| `PROMPTLY_TURN_SHARED_SECRET` | Optional | Coturn TURN REST shared secret; never exposed to browsers |
 
 Generate a moderation key locally with `openssl rand -hex 32`. Never paste secrets into issues, commits, screenshots, or chat messages.
 
@@ -53,7 +56,9 @@ The app listens on `PORT` when provided, otherwise port 3000. Open `http://local
 - The Safety Desk is served at `/moderation.html`; keep its access key private.
 - The `/healthz` endpoint checks process liveness, not PostgreSQL availability.
 
-See [the operations runbook](docs/operations-runbook.md) and [moderation setup](docs/moderation-setup.md) for deployment and operational details.
+See [the operations runbook](docs/operations-runbook.md), [moderation setup](docs/moderation-setup.md), and [TURN setup](docs/turn-setup.md) for deployment and operational details.
+
+Public trust pages are available at `/privacy.html`, `/terms.html`, and `/safety.html`. The current legal pages explicitly identify the operator-contact and legal-review items that must be completed before public launch. Promptly is currently configured as an 18+ service; the age confirmation is checked by both the browser and server.
 
 ## Validation
 
