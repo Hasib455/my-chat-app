@@ -9,7 +9,7 @@ Set these variables on the Render web service:
 
 The server creates/updates the `moderation_reports` table from `db/schema.sql` at startup. Report submission stays unavailable until that migration succeeds. If Neon is unreachable, ordinary chat remains available.
 
-## Dashboard
+## Health check\n\nThe app exposes `GET /healthz` as a lightweight platform health endpoint. It returns `200 ok` when the web process is responding and intentionally does not fail just because optional Neon report storage is unavailable. Render can use `/healthz` as its service health-check path.\n\n## Dashboard
 
 Open `/moderation.html` on the deployed Promptly site and enter the moderation key. The key is held in the browser session only and sent over HTTPS as a bearer token. Do not share it or store it in a public place.
 
