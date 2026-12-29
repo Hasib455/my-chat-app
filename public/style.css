@@ -114,6 +114,16 @@ button { -webkit-tap-highlight-color: transparent; }
     cursor: pointer; transition: background .18s,transform .18s;
 }
 #header-actions button:hover { background: var(--panel-hover); transform: translateY(-1px); }
+#header-actions #call-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-width: 88px; padding: 0 13px; border-color: rgba(190,166,112,.38);
+    color: #e8d4a7; background: linear-gradient(135deg,rgba(190,166,112,.16),rgba(190,166,112,.07));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.07),0 5px 16px rgba(0,0,0,.12);
+    font-weight: 700; letter-spacing: .01em;
+}
+#header-actions #call-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+#header-actions #call-btn:hover { border-color: rgba(220,194,139,.68); background: linear-gradient(135deg,rgba(190,166,112,.25),rgba(190,166,112,.12)); }
+#header-actions #call-btn:disabled { opacity: .7; cursor: wait; transform: none; }
 #header-actions #report-btn { color: #ff9a9a; }
 #header-actions #leave-btn { color: var(--muted); }
 
@@ -198,15 +208,29 @@ button { -webkit-tap-highlight-color: transparent; }
 
 #video-overlay {
     position: absolute; inset: 76px 0 78px; z-index: 10; display: none;
-    flex-direction: column; background: #05070c;
+    flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 35%,#202638 0%,#090c14 72%);
 }
-#remote-video { width: 100%; height: 100%; object-fit: cover; }
+#remote-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #090c14; }
+#remote-video-placeholder {
+    position: absolute; z-index: 1; max-width: 80%; padding: 18px 22px;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 16px;
+    color: rgba(255,255,255,.82); background: rgba(8,11,20,.62);
+    text-align: center; font-size: .9rem; backdrop-filter: blur(18px);
+}
+#call-status {
+    position: absolute; z-index: 3; top: 18px; left: 18px; max-width: calc(100% - 180px);
+    padding: 9px 13px; border: 1px solid rgba(255,255,255,.13); border-radius: 99px;
+    color: #f2e7cd; background: rgba(8,11,20,.62); font-size: .78rem;
+    backdrop-filter: blur(18px);
+}
 #local-video {
-    position: absolute; top: 18px; right: 18px; z-index: 11; width: 120px; height: 160px;
+    position: absolute; top: 18px; right: 18px; z-index: 4; width: 120px; height: 160px;
     border: 2px solid rgba(255,255,255,.35); border-radius: 15px; object-fit: cover; background: #171923;
+    box-shadow: 0 10px 28px rgba(0,0,0,.35);
 }
-.call-controls { position: absolute; z-index: 12; bottom: 20px; left: 50%; transform: translateX(-50%); }
-.end-call-btn { padding: 12px 22px; border: 0; border-radius: 99px; color: white; background: #e54858; cursor: pointer; font-weight: 700; }
+.call-controls { position: absolute; z-index: 5; bottom: 20px; left: 50%; transform: translateX(-50%); }
+.end-call-btn { padding: 12px 22px; border: 0; border-radius: 99px; color: white; background: #d94353; cursor: pointer; font-weight: 700; box-shadow: 0 8px 24px rgba(217,67,83,.28); }
 
 .msg.stranger[data-sender="Promptly ✨"],
 .msg.stranger[data-sender="CyberAI ✨"] {
@@ -220,6 +244,8 @@ button { -webkit-tap-highlight-color: transparent; }
     #chat-header { min-height: 66px; padding: 10px 12px; gap: 8px; }
     #header-actions { gap: 5px; }
     #header-actions button { min-width: 34px; height: 36px; padding: 0 8px; font-size: .82rem; }
+    #header-actions #call-btn { min-width: 70px; gap: 5px; padding: 0 8px; }
+    #header-actions #call-btn svg { width: 16px; height: 16px; }
     #messages { padding: 18px 13px 28px; }
     .msg { max-width: 86%; }
     #input-area { gap: 6px; padding: 10px 9px max(12px,env(safe-area-inset-bottom)); }
@@ -229,6 +255,9 @@ button { -webkit-tap-highlight-color: transparent; }
     #emoji-bar { gap: 4px; padding: 7px 8px; }
     #emoji-bar button { width: 32px; height: 32px; }
     #video-overlay { inset: 66px 0 70px; }
+    #call-status { top: 12px; left: 12px; max-width: calc(100% - 140px); font-size: .7rem; }
+    #local-video { top: 12px; right: 12px; width: 92px; height: 124px; }
+    #remote-video-placeholder { font-size: .82rem; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
