@@ -4,6 +4,10 @@ const socket = io();
 let localStream;
 let peerConnection;
 let isStartingCall = false;
+let callStatus = 'idle';
+let callRequestTimeout = null;
+let callConnectionTimeout = null;
+let callDisconnectTimeout = null;
 const rtcSignalQueue = new window.PromptlyRtcSignalQueue();
 let mediaRecorder;
 let audioChunks = [];
@@ -308,40 +312,101 @@ document.getElementById('image-input').onchange = (event) => {
 /**
  * 4.5 VIDEO CALLING
  */
+function setCallUiState(state, message = '') {
+    callStatus = state;
+    const button = document.getElementById('call-btn');
+    const label = button.querySelector('span');
+    const labels = {
+        idle: 'Video',
+        requesting: 'Calling…',
+        ringing: 'Incoming…',
+        connecting: 'Connecting…',
+        connected: 'In call'
+    };
+    button.disabled = state !== 'idle';
+    label.textContent = labels[state] || 'Video';
+    button.title = state === 'idle' ? 'Start a video call' : (message || labels[state]);
+    button.setAttribute('aria-label', button.title);
+
+    const status = document.getElementById('call-status');
+    if (message) status.textContent = message;
+}
+
+function clearCallTimers() {
+    clearTimeout(callRequestTimeout);
+    clearTimeout(callConnectionTimeout);
+    clearTimeout(callDisconnectTimeout);
+    callRequestTimeout = null;
+    callConnectionTimeout = null;
+    callDisconnectTimeout = null;
+}
+
 async function startVideoCall(isOfferer) {
     if (isStartingCall || peerConnection) return;
     isStartingCall = true;
+    clearTimeout(callRequestTimeout);
+    callRequestTimeout = null;
+    setCallUiState('connecting', 'Allow camera and microphone access to continue…');
     try {
         if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
-            throw new Error('Video calling is not supported by this browser.');
+            throw new Error('Video calling is not supported here. Open Promptly in a modern browser over HTTPS.');
         }
 
         const overlay = document.getElementById('video-overlay');
         const localVid = document.getElementById('local-video');
         const remoteVid = document.getElementById('remote-video');
+        const remotePlaceholder = document.getElementById('remote-video-placeholder');
+        overlay.style.display = 'flex';
+        remotePlaceholder.hidden = false;
+        remoteVid.srcObject = null;
 
         localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        overlay.style.display = 'flex';
         localVid.srcObject = localStream;
+        localVid.play?.().catch(() => {});
 
         peerConnection = new RTCPeerConnection(rtcConfig);
         localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
 
         const activeConnection = peerConnection;
+        callConnectionTimeout = setTimeout(() => {
+            if (peerConnection === activeConnection && activeConnection.connectionState !== 'connected') {
+                endCall(true, 'The call could not connect. Your network may require a TURN relay.');
+            }
+        }, 35_000);
+
         activeConnection.onicecandidate = (event) => {
             if (event.candidate && peerConnection === activeConnection) {
                 rtcSignalQueue.sendLocalCandidate(event.candidate, signal => socket.emit('call-signal', signal));
             }
         };
         activeConnection.ontrack = (event) => {
-            if (peerConnection === activeConnection) {
-                remoteVid.srcObject = event.streams[0];
-            }
+            if (peerConnection !== activeConnection) return;
+            remoteVid.srcObject = event.streams[0] || new MediaStream([event.track]);
+            remotePlaceholder.hidden = true;
+            remoteVid.play?.().catch(() => {});
+            setCallUiState('connecting', 'Remote video received · establishing connection…');
         };
         activeConnection.onconnectionstatechange = () => {
             if (peerConnection !== activeConnection) return;
-            if (activeConnection.connectionState === 'failed' || activeConnection.connectionState === 'closed') {
-                endCall(false);
+            const state = activeConnection.connectionState;
+            if (state === 'connected') {
+                clearTimeout(callConnectionTimeout);
+                clearTimeout(callDisconnectTimeout);
+                callConnectionTimeout = null;
+                callDisconnectTimeout = null;
+                setCallUiState('connected', 'Connected');
+            } else if (state === 'disconnected') {
+                setCallUiState('connecting', 'Connection interrupted · trying to reconnect…');
+                clearTimeout(callDisconnectTimeout);
+                callDisconnectTimeout = setTimeout(() => {
+                    if (peerConnection === activeConnection && activeConnection.connectionState === 'disconnected') {
+                        endCall(true, 'The connection was lost. Please try again.');
+                    }
+                }, 8_000);
+            } else if (state === 'failed' || state === 'closed') {
+                endCall(true, 'The video connection failed. Your network may require a TURN relay.');
+            } else if (state === 'connecting') {
+                setCallUiState('connecting', 'Connecting video and audio…');
             }
         };
 
@@ -353,10 +418,10 @@ async function startVideoCall(isOfferer) {
             rtcSignalQueue.signalLocalDescription(activeConnection.localDescription, signal => socket.emit('call-signal', signal));
         }
     } catch (error) {
-        endCall(false);
-        alert(error.name === 'NotAllowedError'
+        const message = error.name === 'NotAllowedError'
             ? 'Camera or microphone permission was denied. Check your browser permissions and try again.'
-            : (error.message || 'Could not start the video call. Please try again.'));
+            : (error.message || 'Could not start the video call. Please try again.');
+        endCall(true, message);
     } finally {
         isStartingCall = false;
     }
@@ -378,8 +443,7 @@ async function applyRtcSignal(data, connection) {
 rtcSignalQueue.setApplySignal(applyRtcSignal);
 rtcSignalQueue.onError = (error) => {
     console.error('WebRTC signaling failed:', error);
-    endCall(false);
-    alert('The video connection could not be established. Please try calling again.');
+    endCall(true, 'The video connection could not be established. Please try calling again.');
 };
 
 const recordBtn = document.getElementById('record-btn'); // Create this in HTML
@@ -444,8 +508,10 @@ recordBtn.onclick = async () => {
 /**
  * 4.6 END CALL FUNCTION
  */
-function endCall(notifyPartner = true) {
-    const overlay = document.getElementById('video-overlay');
+function endCall(notifyPartner = true, message = '') {
+    const wasActive = callStatus !== 'idle';
+    clearCallTimers();
+    isStartingCall = false;
     if (localStream) {
         localStream.getTracks().forEach(track => track.stop());
         localStream = null;
@@ -460,9 +526,12 @@ function endCall(notifyPartner = true) {
     rtcSignalQueue.reset();
     document.getElementById('local-video').srcObject = null;
     document.getElementById('remote-video').srcObject = null;
-    overlay.style.display = 'none';
+    document.getElementById('remote-video-placeholder').hidden = false;
+    document.getElementById('video-overlay').style.display = 'none';
+    setCallUiState('idle');
 
-    if (notifyPartner) socket.emit('end-call');
+    if (notifyPartner && wasActive) socket.emit('end-call');
+    if (message) alert(message);
 }
 
 // Button listener
@@ -470,8 +539,8 @@ document.getElementById('end-call-btn').onclick = () => endCall(true);
 
 // Socket listener for when the partner hangs up
 socket.on('end-call', () => {
-    alert("Partner ended the call.");
     endCall(false);
+    alert('The other person ended the call.');
 });
 
 /**
@@ -558,7 +627,14 @@ reportForm.onsubmit = (event) => {
 };
 
 document.getElementById('call-btn').onclick = () => {
-    alert("Call request sent. Waiting for partner...");
+    if (callStatus !== 'idle') return;
+    setCallUiState('requesting', 'Waiting for the other person to accept…');
+    callRequestTimeout = setTimeout(() => {
+        if (callStatus === 'requesting') {
+            endCall(false);
+            alert('No answer yet. You can try calling again.');
+        }
+    }, 30_000);
     socket.emit('call-request');
 };
 
@@ -714,20 +790,32 @@ socket.on('report-chat-ended', () => {
 });
 
 socket.on('call-request', (data) => {
+    if (callStatus !== 'idle') {
+        socket.emit('call-response', { accepted: false });
+        return;
+    }
+    setCallUiState('ringing', 'Incoming video call');
     const accept = confirm(`${data.from} wants to start a video call. Accept?`);
     if (accept) {
+        setCallUiState('connecting', 'Preparing your camera and microphone…');
         socket.emit('call-response', { accepted: true });
-        startVideoCall(false); // Start as the 'answerer'
+        startVideoCall(false);
     } else {
+        setCallUiState('idle');
         socket.emit('call-response', { accepted: false });
     }
 });
 
 socket.on('call-response', (data) => {
-    if (data.accepted) {
-        startVideoCall(true); // Start as the 'offerer'
+    if (callStatus !== 'requesting') return;
+    clearTimeout(callRequestTimeout);
+    callRequestTimeout = null;
+    if (data?.accepted) {
+        setCallUiState('connecting', 'The other person accepted · connecting…');
+        startVideoCall(true);
     } else {
-        alert("Partner declined the call.");
+        endCall(false);
+        alert('The other person declined the call.');
     }
 });
 
