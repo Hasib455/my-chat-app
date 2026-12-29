@@ -8,7 +8,7 @@ const { randomUUID, timingSafeEqual } = require('crypto');
 const { Pool } = require('pg');
 const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtcSignal } = require('./lib/realtime-validation');
 const { securityHeaders } = require('./lib/security-headers');
-const { hasReportedRoom, isValidReportId, buildReportTranscript } = require('./lib/moderation-validation');
+const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('./lib/moderation-validation');
 const { allowRateLimitedEvent } = require('./lib/socket-rate-limit');
 const { GoogleGenAI } = require("@google/genai");
 
@@ -47,6 +47,7 @@ let waitingUsers = [];
 let rooms = {}; 
 let users = {};
 const roomHistory = new Map();
+const roomImages = new Map();
 const roomAiUsage = new Map();
 const roomReportInFlight = new Set();
 const AI_REQUEST_COOLDOWN_MS = 8_000;
@@ -57,6 +58,8 @@ const MODERATION_ADMIN_KEY = process.env.PROMPTLY_MODERATION_ADMIN_KEY || '';
 const REPORT_REASONS = new Set(['harassment', 'threats', 'sexual_content', 'spam', 'impersonation', 'other']);
 const REPORT_TRANSCRIPT_LIMIT = 24;
 const REPORT_MESSAGE_MAX_LENGTH = 1500;
+const REPORT_IMAGE_LIMIT = 3;
+const REPORT_IMAGE_MAX_DATA_URL_LENGTH = 1_000_000;
 const REPORT_MAX_PER_SOCKET_WINDOW = 3;
 const REPORT_WINDOW_MS = 10 * 60 * 1000;
 const pool = process.env.DATABASE_URL
@@ -115,8 +118,8 @@ app.get('/api/moderation/reports', async (req, res) => {
     if (!allowedStatuses.has(status)) return res.status(400).json({ error: 'Invalid report status.' });
     try {
         const result = status === 'all'
-            ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
-            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
+            ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
+            : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
         res.setHeader('Cache-Control', 'no-store');
         return res.json({ reports: result.rows });
     } catch (error) {
@@ -184,6 +187,7 @@ io.on('connection', (socket) => {
             rooms[socket.id] = roomId;
             rooms[partner.id] = roomId;
             roomHistory.set(roomId, []);
+            roomImages.set(roomId, []);
             roomAiUsage.set(roomId, { count: 0, inFlight: false, bypassEnabled: false });
 
             // NEW FUNCTION: Calculate shared interests to mention them in chat
@@ -256,6 +260,16 @@ io.on('connection', (socket) => {
             });
             if (history.length > 24) history.splice(0, history.length - 24);
             roomHistory.set(roomId, history);
+        } else if (data.text.length <= REPORT_IMAGE_MAX_DATA_URL_LENGTH) {
+            // Keep only a tiny, bounded evidence window in memory; no media is persisted unless a report is submitted.
+            const images = roomImages.get(roomId) || [];
+            images.push({
+                sender: users[socket.id] || 'Stranger',
+                dataUrl: data.text,
+                createdAt: new Date().toISOString()
+            });
+            if (images.length > REPORT_IMAGE_LIMIT) images.splice(0, images.length - REPORT_IMAGE_LIMIT);
+            roomImages.set(roomId, images);
         }
 
         // Mention @ai or @Promptly anywhere in a text message to summon the shared assistant.
@@ -350,7 +364,7 @@ ${userQuery}`;
 
     /**
      * FEATURE: User reports
-     * Only the reporter's explicit submission persists the recent text-only transcript.
+     * Only the reporter's explicit submission persists recent text and bounded image evidence.
      */
     socket.on('submit-report', async (data, acknowledge) => {
         const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
@@ -387,17 +401,19 @@ ${userQuery}`;
             REPORT_TRANSCRIPT_LIMIT,
             REPORT_MESSAGE_MAX_LENGTH
         );
+        const images = buildReportImages(roomImages.get(roomId) || [], REPORT_IMAGE_LIMIT, REPORT_IMAGE_MAX_DATA_URL_LENGTH);
 
         roomReportInFlight.add(roomId);
         try {
             const result = await pool.query(
-                'INSERT INTO moderation_reports (reporter_name, reported_name, reason, explanation, transcript) VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING id',
+                'INSERT INTO moderation_reports (reporter_name, reported_name, reason, explanation, transcript, images) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb) RETURNING id',
                 [
                     String(users[socket.id] || 'Stranger').slice(0, 32),
                     String(reportedName).slice(0, 32),
                     reason,
                     explanation || null,
-                    JSON.stringify(transcript)
+                    JSON.stringify(transcript),
+                    JSON.stringify(images)
                 ]
             );
 
@@ -411,6 +427,7 @@ ${userQuery}`;
                 }
             }
             roomHistory.delete(roomId);
+            roomImages.delete(roomId);
             roomAiUsage.delete(roomId);
             roomReportInFlight.delete(roomId);
             console.log(`Moderation report ${result.rows[0].id} submitted.`);
@@ -517,6 +534,7 @@ ${userQuery}`;
         }
 
         if (roomId) roomHistory.delete(roomId);
+        if (roomId) roomImages.delete(roomId);
         if (roomId) roomAiUsage.delete(roomId);
 
         // Remove from waiting queue if they were still looking for a partner

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { hasReportedRoom, isValidReportId, buildReportTranscript } = require('../lib/moderation-validation');
+const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('../lib/moderation-validation');
 
 test('report eligibility is scoped to the current chat, not the socket lifetime', () => {
     const socketData = { reportSubmittedRoom: 'room-a' };
@@ -35,4 +35,23 @@ test('report transcript includes only bounded recent text entries', () => {
     assert.equal(transcript.some((entry) => entry.text.startsWith('Image')), false);
     assert.deepEqual(buildReportTranscript(null), []);
     assert.deepEqual(buildReportTranscript(entries, 0), []);
+});
+
+
+test('report image evidence accepts only a small bounded set of safe image data URLs', () => {
+    const images = [
+        { sender: 'A', dataUrl: 'data:image/png;base64,aGVsbG8=', createdAt: '2026-12-29T00:00:00.000Z' },
+        { sender: 'B', dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' },
+        { sender: 'C', dataUrl: 'data:image/jpeg;base64,' + 'a'.repeat(1_000_001) },
+        { sender: 'D', dataUrl: 'data:image/webp;base64,aGVsbG8=' }
+    ];
+    const result = buildReportImages(images, 4, 1_000_000);
+    assert.equal(result.length, 2);
+    assert.equal(result[0].sender, 'A');
+    assert.equal(result[1].sender, 'D');
+    const recentOnly = buildReportImages(images, 3, 1_000_000);
+    assert.equal(recentOnly.length, 1);
+    assert.equal(recentOnly[0].sender, 'D');
+    assert.deepEqual(buildReportImages(null), []);
+    assert.deepEqual(buildReportImages(images, 0), []);
 });

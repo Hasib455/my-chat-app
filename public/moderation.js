@@ -60,7 +60,9 @@
     if (report.explanation) card.append(make('p', 'explanation', report.explanation));
 
     const details = make('details');
-    const summary = make('summary', '', 'Recent text conversation · ' + ((report.transcript || []).length) + ' messages');
+    const evidenceCount = (Array.isArray(report.transcript) ? report.transcript.length : 0) +
+      (Array.isArray(report.images) ? report.images.length : 0);
+    const summary = make('summary', '', 'Conversation evidence · ' + evidenceCount + ' items');
     const transcript = make('div', 'transcript');
     (Array.isArray(report.transcript) ? report.transcript : []).forEach((entry) => {
       const row = make('div', 'entry');
@@ -71,6 +73,26 @@
       transcript.append(row);
     });
     if (!transcript.childElementCount) transcript.append(make('p', 'meta', 'No text messages were captured.'));
+
+    const images = make('div', 'evidence-images');
+    (Array.isArray(report.images) ? report.images : []).forEach((item, index) => {
+      if (typeof item?.dataUrl !== 'string' ||
+          !/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(item.dataUrl) ||
+          item.dataUrl.length > 1_000_000) return;
+      const figure = make('figure', 'evidence-image');
+      const image = make('img');
+      image.src = item.dataUrl;
+      image.alt = 'Image evidence ' + (index + 1) + ' shared by ' + (item.sender || 'a chat participant');
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.referrerPolicy = 'no-referrer';
+      figure.append(image, make('figcaption', '', (item.sender || 'Stranger') + ' · ' + dateLabel(item.createdAt)));
+      images.append(figure);
+    });
+    if (images.childElementCount) {
+      transcript.append(make('div', 'meta', 'Images shared in this chat'));
+      transcript.append(images);
+    }
     details.append(summary, transcript);
     card.append(details);
 
