@@ -321,7 +321,7 @@ async function startVideoCall(isOfferer) {
         const activeConnection = peerConnection;
         activeConnection.onicecandidate = (event) => {
             if (event.candidate && peerConnection === activeConnection) {
-                socket.emit('call-signal', { candidate: event.candidate });
+                rtcSignalQueue.sendLocalCandidate(event.candidate, signal => socket.emit('call-signal', signal));
             }
         };
         activeConnection.ontrack = (event) => {
@@ -341,7 +341,7 @@ async function startVideoCall(isOfferer) {
         if (isOfferer) {
             const offer = await activeConnection.createOffer();
             await activeConnection.setLocalDescription(offer);
-            socket.emit('call-signal', { sdp: activeConnection.localDescription });
+            rtcSignalQueue.signalLocalDescription(activeConnection.localDescription, signal => socket.emit('call-signal', signal));
         }
     } catch (error) {
         endCall(false);
@@ -360,7 +360,7 @@ async function applyRtcSignal(data, connection) {
         if (data.sdp.type === 'offer') {
             const answer = await connection.createAnswer();
             await connection.setLocalDescription(answer);
-            socket.emit('call-signal', { sdp: connection.localDescription });
+            rtcSignalQueue.signalLocalDescription(connection.localDescription, signal => socket.emit('call-signal', signal));
         }
     } else if (data.candidate) {
         await connection.addIceCandidate(data.candidate);
