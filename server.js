@@ -74,7 +74,7 @@ app.get('/api/gifs/search', createRateLimiter({
         const payload = await response.json();
         const results = (Array.isArray(payload.data) ? payload.data : [])
             .map((item) => {
-                const gifUrl = item?.images?.original?.url;
+                const gifUrl = item?.images?.fixed_width?.url;
                 const previewUrl = item?.images?.fixed_width_small?.url;
                 if (!isSafeGiphyMediaUrl(gifUrl)) return null;
                 return {
