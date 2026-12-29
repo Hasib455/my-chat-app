@@ -122,8 +122,8 @@ io.on('connection', (socket) => {
         }
 
         // Mention @Promptly or the legacy @ai command to summon the shared assistant.
-        if (messageType !== 'text' || !/^\\s*@(promptly|ai)\\b/i.test(data.text)) return;
-        const userQuery = data.text.replace(/^\\s*@(promptly|ai)\\b/i, '').trim();
+        if (messageType !== 'text' || !/^\s*@(promptly|ai)\b/i.test(data.text)) return;
+        const userQuery = data.text.replace(/^\s*@(promptly|ai)\b/i, '').trim();
         if (!userQuery) {
             io.to(roomId).emit('receive-message', {
                 id: randomUUID(), sender: 'Promptly ✨', type: 'text',
@@ -136,7 +136,7 @@ io.on('connection', (socket) => {
         try {
             if (!process.env.GOOGLE_API_KEY) throw new Error('Gemini is not configured on the server.');
             const historyText = (roomHistory.get(roomId) || []).slice(-12)
-                .map(item => `${item.sender}: ${item.text}`).join('\\n').slice(-9000);
+                .map(item => `${item.sender}: ${item.text}`).join('\n').slice(-9000);
             const prompt = `You are Promptly, a friendly, witty AI participant in a live two-person chat.
 Answer the latest request naturally and concisely. Use recent conversation for context.
 Do not pretend to be either human participant. Do not use LaTeX; use plain text and simple Markdown.
