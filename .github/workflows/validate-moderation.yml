@@ -57,6 +57,7 @@ jobs:
           node --check public/moderation.js
           node --check lib/http-rate-limit.js
           node --check lib/rtc-config.js
+          node --check lib/optional-ai-client.js
 
       - name: Test moderation database schema
         run: npm test
