@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { hasReportedRoom, isValidReportId } = require('../lib/moderation-validation');
+const { hasReportedRoom, isValidReportId, buildReportTranscript } = require('../lib/moderation-validation');
 
 test('report eligibility is scoped to the current chat, not the socket lifetime', () => {
     const socketData = { reportSubmittedRoom: 'room-a' };
@@ -17,4 +17,22 @@ test('moderation status updates accept only canonical UUID report IDs', () => {
     assert.equal(isValidReportId('550e8400-e29b-11d4-a716-446655440000'), false);
     assert.equal(isValidReportId('550e8400-e29b-41d4-a716-44665544000'), false);
     assert.equal(isValidReportId(null), false);
+});
+
+test('report transcript includes only bounded recent text entries', () => {
+    const entries = Array.from({ length: 26 }, (_, index) => ({
+        sender: 'A'.repeat(40),
+        text: String(index) + 'x'.repeat(1600),
+        createdAt: '2026-12-29T00:00:00.000Z'
+    }));
+    entries.splice(3, 0, { sender: 'Image', type: 'image' });
+
+    const transcript = buildReportTranscript(entries);
+    assert.equal(transcript.length, 24);
+    assert.equal(transcript[0].text.startsWith('3'), true);
+    assert.equal(transcript[0].text.length, 1500);
+    assert.equal(transcript[0].sender.length, 32);
+    assert.equal(transcript.some((entry) => entry.text.startsWith('Image')), false);
+    assert.deepEqual(buildReportTranscript(null), []);
+    assert.deepEqual(buildReportTranscript(entries, 0), []);
 });
