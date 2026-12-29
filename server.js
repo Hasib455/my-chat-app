@@ -8,6 +8,7 @@ const { randomUUID, timingSafeEqual } = require('crypto');
 const { Pool } = require('pg');
 const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtcSignal } = require('./lib/realtime-validation');
 const { securityHeaders } = require('./lib/security-headers');
+const { hasReportedRoom, isValidReportId } = require('./lib/moderation-validation');
 const { GoogleGenAI } = require("@google/genai");
 
 // Debugging check: this will print 'true' if the key loaded correctly
@@ -128,6 +129,9 @@ app.get('/api/moderation/reports', async (req, res) => {
 app.patch('/api/moderation/reports/:id/status', async (req, res) => {
     if (!hasAdminAccess(req)) return res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
     if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    if (!isValidReportId(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid report ID.' });
+    }
     const { status } = req.body || {};
     if (!['reviewed', 'dismissed', 'actioned'].includes(status)) {
         return res.status(400).json({ error: 'Choose a valid review outcome.' });
@@ -355,7 +359,7 @@ ${userQuery}`;
         if (!pool || !(await moderationSchemaReady)) {
             return reply({ ok: false, message: 'Reports are temporarily unavailable. Please try again later.' });
         }
-        if (socket.data.reportSubmitted || roomReportInFlight.has(roomId)) {
+        if (hasReportedRoom(socket.data, roomId) || roomReportInFlight.has(roomId)) {
             return reply({ ok: false, message: 'A report has already been submitted from this chat.' });
         }
         const now = Date.now();
@@ -398,7 +402,7 @@ ${userQuery}`;
                 ]
             );
 
-            socket.data.reportSubmitted = true;
+            socket.data.reportSubmittedRoom = roomId;
             socket.data.reportTimes = [...recentReports, Date.now()];
             reply({ ok: true, message: 'Your report has been securely submitted. Thank you for helping keep Promptly safe.' });
             io.to(roomId).emit('report-chat-ended');
