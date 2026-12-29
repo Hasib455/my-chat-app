@@ -15,6 +15,7 @@ test('security headers apply a restrictive content security policy', () => {
     assert.match(headers['Content-Security-Policy'], /object-src 'none'/);
     assert.match(headers['Content-Security-Policy'], /frame-ancestors 'none'/);
     assert.match(headers['Content-Security-Policy'], /connect-src 'self' ws: wss:/);
+    assert.match(headers['Content-Security-Policy'], /img-src 'self' data: blob: https:\/\/media\.tenor\.com/);
     assert.doesNotMatch(headers['Content-Security-Policy'], /connect-src[^;]*https:/);
     assert.equal(headers['X-Content-Type-Options'], 'nosniff');
     assert.equal(headers['X-Frame-Options'], 'DENY');
