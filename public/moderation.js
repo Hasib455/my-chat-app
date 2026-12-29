@@ -215,5 +215,8 @@
   });
   document.getElementById('refresh').onclick = loadReports;
   document.getElementById('logout').onclick = lockDesk;
-  if (token) showWorkspace();\n  window.setInterval(() => {\n    if (token && document.visibilityState === 'visible' && !workspace.classList.contains('hidden')) loadReports();\n  }, 60_000);
+  if (token) showWorkspace();
+  window.setInterval(() => {
+    if (token && document.visibilityState === 'visible' && !workspace.classList.contains('hidden')) loadReports();
+  }, 60_000);
 })();
