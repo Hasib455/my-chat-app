@@ -34,7 +34,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
 // State management for matchmaking
 let waitingUsers = [];
 let rooms = {}; 
-let users = {}; 
+let users = {};
+const roomHistory = new Map(); 
 
 io.on('connection', (socket) => {
     console.log('A user connected:', socket.id);
@@ -72,6 +73,7 @@ io.on('connection', (socket) => {
             // Map both users to this room
             rooms[socket.id] = roomId;
             rooms[partner.id] = roomId;
+            roomHistory.set(roomId, []);
 
             // NEW FUNCTION: Calculate shared interests to mention them in chat
             const shared = userInterests.filter(i => partner.interests.includes(i));
@@ -105,41 +107,71 @@ io.on('connection', (socket) => {
      */
     socket.on('send-message', async (data) => {
         const roomId = rooms[socket.id];
-        if (!roomId) return;
+        if (!roomId || !data || typeof data.text !== 'string') return;
 
-        // 1. Send the original message to both users first
-        const message = { id: randomUUID(), type: data.type, text: data.text };
+        const messageType = data.type === 'image' ? 'image' : 'text';
+        const message = { id: randomUUID(), type: messageType, text: data.text };
         socket.emit('receive-message', { ...message, sender: 'Me' });
         socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
 
-        // 2. AI Check: Only trigger if the message starts with @ai
-        if (data.type === 'text' && data.text.toLowerCase().startsWith('@ai')) {
-            const userQuery = data.text.slice(3).trim();
-            try {
-                const prompt = `You are CyberAI, a witty and objective fact-checker. 
-                A user asked: "${userQuery}". 
-                Provide a concise answer. 
-                IMPORTANT: Do not use LaTeX. Use plain symbols like 'x' for multiplication, 
-                '/' for division, and simple bolding for emphasis.`;
-                
-                // Use the simplified 2026 syntax
-                const result = await ai.models.generateContent({
-                    model: "gemini-3-flash-preview",
-                    contents: prompt
-                });
+        if (messageType === 'text') {
+            const history = roomHistory.get(roomId) || [];
+            history.push({ sender: users[socket.id] || 'Stranger', text: data.text.slice(0, 4000) });
+            if (history.length > 16) history.splice(0, history.length - 16);
+            roomHistory.set(roomId, history);
+        }
 
-                // The text is a direct property in this version
-                const aiResponse = result.text;
+        // Mention @Promptly or the legacy @ai command to summon the shared assistant.
+        if (messageType !== 'text' || !/^\\s*@(promptly|ai)\\b/i.test(data.text)) return;
+        const userQuery = data.text.replace(/^\\s*@(promptly|ai)\\b/i, '').trim();
+        if (!userQuery) {
+            io.to(roomId).emit('receive-message', {
+                id: randomUUID(), sender: 'Promptly ✨', type: 'text',
+                text: 'I’m here! Add a question after @Promptly and I’ll jump in.'
+            });
+            return;
+        }
 
+        io.to(roomId).emit('ai-thinking');
+        try {
+            if (!process.env.GOOGLE_API_KEY) throw new Error('Gemini is not configured on the server.');
+            const historyText = (roomHistory.get(roomId) || []).slice(-12)
+                .map(item => `${item.sender}: ${item.text}`).join('\\n').slice(-9000);
+            const prompt = `You are Promptly, a friendly, witty AI participant in a live two-person chat.
+Answer the latest request naturally and concisely. Use recent conversation for context.
+Do not pretend to be either human participant. Do not use LaTeX; use plain text and simple Markdown.
+
+Recent conversation:
+${historyText}
+
+Latest request:
+${userQuery}`;
+
+            const result = await ai.models.generateContent({
+                model: "gemini-3-flash-preview",
+                contents: prompt
+            });
+            const aiResponse = typeof result.text === 'string' && result.text.trim()
+                ? result.text.trim()
+                : 'I couldn’t come up with a response just now. Try me again?';
+
+            if (rooms[socket.id] !== roomId) return;
+            const reply = { id: randomUUID(), sender: 'Promptly ✨', type: 'text', text: aiResponse };
+            const latestHistory = roomHistory.get(roomId) || [];
+            latestHistory.push({ sender: 'Promptly', text: aiResponse.slice(0, 4000) });
+            if (latestHistory.length > 16) latestHistory.splice(0, latestHistory.length - 16);
+            roomHistory.set(roomId, latestHistory);
+            io.to(roomId).emit('receive-message', reply);
+        } catch (error) {
+            console.error("Gemini assistant error:", error.message);
+            if (rooms[socket.id] === roomId) {
                 io.to(roomId).emit('receive-message', {
-                    id: randomUUID(),
-                    sender: 'CyberAI ✨',
-                    type: 'text',
-                    text: aiResponse
+                    id: randomUUID(), sender: 'Promptly ✨', type: 'text',
+                    text: 'I’m having trouble reaching Gemini right now. Your chat is still working — try again in a moment.'
                 });
-            } catch (error) {
-                console.error("AI Call Error:", error.message);
             }
+        } finally {
+            if (rooms[socket.id] === roomId) io.to(roomId).emit('ai-done');
         }
     });
 
@@ -233,6 +265,8 @@ io.on('connection', (socket) => {
                 }
             }
         }
+
+        if (roomId) roomHistory.delete(roomId);
 
         // Remove from waiting queue if they were still looking for a partner
         waitingUsers = waitingUsers.filter(u => u.id !== socket.id);
