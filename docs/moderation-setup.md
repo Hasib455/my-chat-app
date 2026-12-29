@@ -1,0 +1,30 @@
+# Promptly moderation setup
+
+## Render environment
+
+Set these variables on the Render web service:
+
+- `DATABASE_URL`: Neon PostgreSQL connection string. Keep it private; never commit it or paste it into chat.
+- `PROMPTLY_MODERATION_ADMIN_KEY`: a long random secret used to unlock the private moderation dashboard. Generate one locally with `openssl rand -hex 32`, then paste it directly into Render's Environment Variables.
+
+The server creates/updates the `moderation_reports` table from `db/schema.sql) at startup. Report submission stays unavailable until that migration succeeds. If Neon is unreachable, ordinary chat remains available.
+
+## Dashboard
+
+Open `/moderation.html` on the deployed Promptly site and enter the moderation key. The key is held in the browser session only and sent over HTTPS as a bearer token. Do not share it or store it in a public place.
+
+The dashboard supports pending, reviewed, dismissed, actioned, and all-report views. A report is an allegation, not proof; review the transcript before deciding what action is appropriate.
+
+## Evidence and retention
+
+- No unreported conversation is persisted to Neon.
+- On submission, the server stores at most the latest 24 text messages, with sender labels and timestamps.
+- Images and voice recordings are not copied into report evidence.
+- Pending reports remain until reviewed.
+- When a report is marked reviewed, dismissed, or actioned, the entire record is scheduled for deletion after 7 days.
+- A cleanup job runs at startup and every six hours while the Render service is running. It deletes expired reviewed reports.
+- This is an application-level retention policy, not a guarantee of legal compliance or a substitute for a published privacy policy.
+
+## Email notifications
+
+Brevo is intentionally not wired yet. The moderation flow works without email; add notifications after the database and dashboard have been tested end-to-end. Notification emails should contain no transcript or sensitive report evidence.
