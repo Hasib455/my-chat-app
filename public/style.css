@@ -557,3 +557,22 @@ html, body {
         transition-duration: .01ms !important;
     }
 }
+
+
+/* Remove the last inherited violet glows from the Atelier surfaces. */
+html, body {
+    background:
+        radial-gradient(ellipse at 15% 10%,rgba(190,157,94,.14),transparent 38%),
+        radial-gradient(ellipse at 85% 90%,rgba(74,114,117,.10),transparent 38%),
+        var(--page);
+}
+#setup input:focus,
+#msg-input:focus,
+#report-form select:focus,
+#report-form textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(190,157,94,.18);
+}
+#start-btn {
+    box-shadow: 0 10px 24px rgba(165,132,73,.25),inset 0 1px rgba(255,255,255,.55);
+}
