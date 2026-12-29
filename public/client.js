@@ -56,6 +56,8 @@ const partnerNameDisplay = document.getElementById('partner-name');
 const typingDiv = document.createElement('div');
 typingDiv.id = 'typing-indicator';
 typingDiv.style.cssText = "padding: 5px 20px; font-size: 0.85rem; font-style: italic; opacity: 0.7; height: 20px;";
+typingDiv.setAttribute('role', 'status');
+typingDiv.setAttribute('aria-live', 'polite');
 messagesDiv.parentNode.insertBefore(typingDiv, messagesDiv.nextSibling);
 
 /**
