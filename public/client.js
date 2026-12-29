@@ -390,11 +390,65 @@ document.getElementById('leave-btn').onclick = () => {
     }
 };
 
+const reportDialog = document.getElementById('report-dialog');
+const reportForm = document.getElementById('report-form');
+const reportReason = document.getElementById('report-reason');
+const reportExplanation = document.getElementById('report-explanation');
+const reportExplanationWrap = document.getElementById('report-explanation-wrap');
+const reportError = document.getElementById('report-error');
+const reportSubmit = document.getElementById('report-submit');
+
 document.getElementById('report-btn').onclick = () => {
-    if (confirm("Report this user for inappropriate behavior? This will end the chat.")) {
-        alert("User reported. Thank you for keeping Promptly safe.");
-        location.reload();
+    reportForm.reset();
+    reportError.textContent = '';
+    reportExplanationWrap.hidden = true;
+    document.getElementById('report-char-count').textContent = '0';
+    reportDialog.showModal();
+};
+
+document.getElementById('report-cancel').onclick = () => reportDialog.close();
+reportReason.onchange = () => {
+    const needsExplanation = reportReason.value === 'other';
+    reportExplanationWrap.hidden = !needsExplanation;
+    reportExplanation.required = needsExplanation;
+    if (needsExplanation) reportExplanation.focus();
+};
+reportExplanation.oninput = () => {
+    document.getElementById('report-char-count').textContent = String(reportExplanation.value.length);
+};
+
+reportForm.onsubmit = (event) => {
+    event.preventDefault();
+    reportError.textContent = '';
+    const reason = reportReason.value;
+    const explanation = reportExplanation.value.trim();
+    if (!reason) {
+        reportError.textContent = 'Choose a reason before submitting.';
+        return;
     }
+    if (reason === 'other' && !explanation) {
+        reportError.textContent = 'Please explain what happened.';
+        reportExplanation.focus();
+        return;
+    }
+
+    reportSubmit.disabled = true;
+    reportSubmit.textContent = 'Submitting…';
+    socket.timeout(10000).emit('submit-report', { reason, explanation }, (timeoutError, result) => {
+        reportSubmit.disabled = false;
+        reportSubmit.textContent = 'Submit report';
+        if (timeoutError || !result) {
+            reportError.textContent = 'The server did not respond. Please try again.';
+            return;
+        }
+        if (!result.ok) {
+            reportError.textContent = result.message || 'Could not submit your report.';
+            return;
+        }
+        reportDialog.close();
+        alert(result.message);
+        location.reload();
+    });
 };
 
 document.getElementById('call-btn').onclick = () => {
@@ -546,6 +600,10 @@ socket.on('display-typing', () => {
 
 socket.on('partner-left', () => {
     alert("The stranger has disconnected.");
+    location.reload();
+});
+
+socket.on('report-chat-ended', () => {
     location.reload();
 });
 
