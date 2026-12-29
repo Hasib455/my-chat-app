@@ -108,6 +108,10 @@
             ? 'Images shared in this chat'
             : 'No eligible image evidence is available.';
         } catch (error) {
+          if (error.status === 401) {
+            lockDesk();
+            return;
+          }
           imageStatus.textContent = 'Could not load image evidence: ' + error.message;
           images.dataset.loading = 'false';
           return;
