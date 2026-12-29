@@ -495,6 +495,9 @@ ${userQuery}`;
         if (!roomId || !data || typeof data !== 'object') {
             return reply({ ok: false, message: 'There is no active chat to report.' });
         }
+        if (!allowRateLimitedEvent(socket.data, 'lastReportAttemptAt', 5000)) {
+            return reply({ ok: false, message: 'Please wait a few seconds before trying to submit another report.' });
+        }
         if (!pool || !(await moderationSchemaReady)) {
             return reply({ ok: false, message: 'Reports are temporarily unavailable. Please try again later.' });
         }
