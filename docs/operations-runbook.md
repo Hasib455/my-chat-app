@@ -47,6 +47,13 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 10. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
 11. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
 
+## Launch-readiness items
+
+- Promptly currently requires an adult (18+) confirmation before matchmaking. The server independently checks the confirmation flag; this is a self-attestation, not identity or age verification.
+- Review `/privacy.html`, `/terms.html`, and `/safety.html` before launch. The operator contact, governing law, data-controller details, provider agreements and final legal review remain to be completed.
+- TURN is optional. Configure `PROMPTLY_TURN_URLS` and `PROMPTLY_TURN_SHARED_SECRET` only after a TURN REST-compatible relay is provisioned. See `docs/turn-setup.md`.
+- Test real devices, camera/microphone permissions, mobile data vs Wi-Fi, report submission with images, and moderator sign-in before promoting the service.
+
 ## Current operational boundaries
 
 - Neon initialization is confirmed by the production startup log, but that does not replace a real report-submission and dashboard-authentication test.
