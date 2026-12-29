@@ -36,3 +36,12 @@ test('ICE candidate limiter allows an initial burst and refills gradually', () =
     assert.equal(allowRateLimitedBurst(caller, 'candidates', 40, 20, 1100), true);
     assert.equal(allowRateLimitedBurst(caller, 'candidates', 40, 20, 1100), false);
 });
+
+test('image uploads have a stricter independent cooldown than text messages', () => {
+    const sender = {};
+    assert.equal(allowRateLimitedEvent(sender, 'lastMessageAt', 150, 1000), true);
+    assert.equal(allowRateLimitedEvent(sender, 'lastImageAt', 2000, 1000), true);
+    assert.equal(allowRateLimitedEvent(sender, 'lastMessageAt', 150, 1200), true);
+    assert.equal(allowRateLimitedEvent(sender, 'lastImageAt', 2000, 2500), false);
+    assert.equal(allowRateLimitedEvent(sender, 'lastImageAt', 2000, 3000), true);
+});
