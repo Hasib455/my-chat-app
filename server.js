@@ -585,6 +585,9 @@ ${userQuery}`;
         const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
         if (!roomId) return reply({ ok: false, reason: 'no-room' });
+        if (!allowRateLimitedEvent(socket.data, 'lastCallResponseAt', 250)) {
+            return reply({ ok: false, reason: 'rate-limited' });
+        }
         const result = callRegistry.respond(roomId, socket.id, data?.requestId, data?.accepted);
         if (!result.ok) return reply({ ok: false, reason: result.reason });
         io.to(result.callerId).emit('call-response', {
@@ -596,14 +599,15 @@ ${userQuery}`;
 
     socket.on('cancel-call', (data) => {
         const roomId = rooms[socket.id];
-        if (!roomId) return;
+        if (!roomId || !allowRateLimitedEvent(socket.data, 'lastCancelCallAt', 250)) return;
         const cancelled = callRegistry.cancel(roomId, socket.id, data?.requestId);
         if (cancelled) socket.to(roomId).emit('call-cancelled', { requestId: cancelled.requestId });
     });
 
     socket.on('call-signal', (data) => {
         const roomId = rooms[socket.id];
-        const call = roomId ? callRegistry.get(roomId) : null;
+        if (!roomId || !allowRateLimitedEvent(socket.data, 'lastCallSignalAt', 25)) return;
+        const call = callRegistry.get(roomId);
         if (call?.status === 'accepted' && isSafeRtcSignal(data)) {
             socket.to(roomId).emit('call-signal', data);
         }
@@ -611,7 +615,8 @@ ${userQuery}`;
 
     socket.on('end-call', () => {
         const roomId = rooms[socket.id];
-        if (roomId && callRegistry.end(roomId)) socket.to(roomId).emit('end-call');
+        if (roomId && allowRateLimitedEvent(socket.data, 'lastEndCallAt', 250) &&
+            callRegistry.end(roomId)) socket.to(roomId).emit('end-call');
     });
 
     /**
