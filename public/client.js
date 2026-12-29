@@ -648,6 +648,10 @@ document.getElementById('call-btn').onclick = () => {
                 : 'Could not send the call request. Please try again.');
             return;
         }
+        if (callStatus !== 'requesting') {
+            socket.emit('cancel-call', { requestId: result.requestId });
+            return;
+        }
         activeCallRequestId = result.requestId;
     });
 };
