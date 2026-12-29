@@ -120,8 +120,13 @@ app.get('/api/moderation/reports', async (req, res) => {
         const result = status === 'all'
             ? await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports ORDER BY created_at DESC LIMIT 100')
             : await pool.query('SELECT id, reporter_name, reported_name, reason, explanation, transcript, images, status, created_at, reviewed_at, delete_after FROM moderation_reports WHERE status = $1 ORDER BY created_at DESC LIMIT 100', [status]);
+        const summaryResult = await pool.query(
+            "SELECT status, COUNT(*)::int AS count FROM moderation_reports GROUP BY status"
+        );
+        const summary = { pending: 0, reviewed: 0, dismissed: 0, actioned: 0 };
+        for (const row of summaryResult.rows) summary[row.status] = row.count;
         res.setHeader('Cache-Control', 'no-store');
-        return res.json({ reports: result.rows });
+        return res.json({ reports: result.rows, summary });
     } catch (error) {
         console.error('Moderation report listing failed:', error.message);
         return res.status(500).json({ error: 'Could not load reports right now.' });
