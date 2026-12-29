@@ -84,6 +84,8 @@
     const evidenceCount = transcriptCount + imageCount;
     const summary = make('summary', '', 'Conversation evidence · ' + evidenceCount + ' items');
     const evidenceStatus = make('p', 'meta', 'Conversation evidence is loaded only when you open this report.');
+    evidenceStatus.setAttribute('role', 'status');
+    evidenceStatus.setAttribute('aria-live', 'polite');
     const transcript = make('div', 'transcript');
     const images = make('div', 'evidence-images');
 
