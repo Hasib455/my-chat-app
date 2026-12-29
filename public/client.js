@@ -16,6 +16,7 @@ let audioChunks = [];
 let recordingStream;
 let recordingTimeout;
 let lastImageUploadAt = 0;
+let imageUploadInFlight = false;
 const fallbackRtcConfig = {
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
@@ -352,23 +353,34 @@ document.getElementById('image-input').onchange = (event) => {
         input.value = '';
         return;
     }
-    const imageWaitMs = 2000 - (Date.now() - lastImageUploadAt);
-    if (imageWaitMs > 0) {
-        alert(`Please wait ${Math.ceil(imageWaitMs / 1000)} second(s) before sending another image.`);
+    if (imageUploadInFlight) {
+        alert('An image is still being prepared. Please wait a moment.');
         input.value = '';
         return;
     }
-    lastImageUploadAt = Date.now();
+    imageUploadInFlight = true;
 
     const reader = new FileReader();
     reader.onload = () => {
         if (typeof reader.result !== 'string' || reader.result.length > 8_000_000) {
+            imageUploadInFlight = false;
             alert('This image is too large to send.');
             return;
         }
+        const imageWaitMs = 2000 - (Date.now() - lastImageUploadAt);
+        if (imageWaitMs > 0) {
+            imageUploadInFlight = false;
+            alert(`Please wait ${Math.ceil(imageWaitMs / 1000)} second(s) before sending another image.`);
+            return;
+        }
+        lastImageUploadAt = Date.now();
         socket.emit('send-message', { type: 'image', text: reader.result });
+        imageUploadInFlight = false;
     };
-    reader.onerror = () => alert('Could not read that image. Please try another file.');
+    reader.onerror = () => {
+        imageUploadInFlight = false;
+        alert('Could not read that image. Please try another file.');
+    };
     reader.readAsDataURL(file);
     input.value = '';
 };
