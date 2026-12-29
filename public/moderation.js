@@ -230,7 +230,7 @@
   }
   searchInput.addEventListener('input', renderReports);
   // Keep the moderator session short-lived on unattended or shared devices.
-  ['pointerdown', 'keydown', 'touchstart'].forEach((eventName) => {
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((eventName) => {
     document.addEventListener(eventName, () => {
       if (token && !workspace.classList.contains('hidden')) scheduleIdleLock();
     }, { passive: true });
