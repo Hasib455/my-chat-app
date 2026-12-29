@@ -56,6 +56,8 @@ const partnerNameDisplay = document.getElementById('partner-name');
 const typingDiv = document.createElement('div');
 typingDiv.id = 'typing-indicator';
 typingDiv.style.cssText = "padding: 5px 20px; font-size: 0.85rem; font-style: italic; opacity: 0.7; height: 20px;";
+typingDiv.setAttribute('role', 'status');
+typingDiv.setAttribute('aria-live', 'polite');
 messagesDiv.parentNode.insertBefore(typingDiv, messagesDiv.nextSibling);
 
 /**
@@ -270,6 +272,7 @@ function addMessage(data) {
         if (typeof data.text === 'string' &&
             /^data:audio\/(?:ogg|webm|mpeg|wav|mp4)(?:;[^,]*)?;base64,/i.test(data.text)) {
             audio.controls = true;
+            audio.setAttribute('aria-label', 'Voice note shared by ' + (data.sender || 'Stranger'));
             audio.src = data.text;
             msgDiv.appendChild(audio);
             appendChatHistory(`${data.sender} [${timeStr}]: (Voice Note)`);
@@ -330,6 +333,8 @@ function addMessage(data) {
 /**
  * 4. MEDIA & FILE HANDLING
  */
+document.getElementById('image-btn').onclick = () => document.getElementById('image-input').click();
+
 document.getElementById('image-input').onchange = (event) => {
     const input = event.target;
     const file = input.files[0];
