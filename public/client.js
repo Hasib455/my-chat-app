@@ -113,6 +113,7 @@ function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
     const msgDiv = document.createElement('div');
     msgDiv.className = `msg ${side}`;
+    msgDiv.dataset.sender = data.sender || '';
     msgDiv.id = data.id || `message-${Date.now()}-${Math.random().toString(36).slice(2)}`; // Stable across both clients when supplied by the server
     
     // Generate Current Timestamp
