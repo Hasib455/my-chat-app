@@ -17,7 +17,7 @@ The app exposes `GET /healthz` as a lightweight platform health endpoint. It ret
 
 Open `/moderation.html` on the deployed Promptly site and enter the moderation key. The key is held in the browser session only and sent over HTTPS as a bearer token. Do not share it or store it in a public place.
 
-The dashboard supports pending, reviewed, dismissed, actioned, and all-report views. A report is an allegation, not proof; review the transcript before deciding what action is appropriate.
+The dashboard supports pending, reviewed, dismissed, actioned, and all-report views. The API is rate-limited, and repeated failed key attempts from one client address are temporarily blocked. A report is an allegation, not proof; review the transcript before deciding what action is appropriate.
 
 ## Evidence and retention
 
