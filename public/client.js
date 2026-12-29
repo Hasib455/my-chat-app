@@ -738,12 +738,18 @@ socket.on('call-signal', (data) => {
 /**
  * 8. THEME & INITIALIZATION
  */
-document.getElementById('theme-toggle').onclick = () => {
+const themeToggle = document.getElementById('theme-toggle');
+const savedTheme = localStorage.getItem('Promptly-theme');
+if (savedTheme === 'light' || savedTheme === 'dark') {
+    document.body.setAttribute('data-theme', savedTheme);
+}
+themeToggle.innerText = document.body.getAttribute('data-theme') === 'light' ? '🌙' : '☀️';
+themeToggle.onclick = () => {
     const body = document.body;
-    const currentTheme = body.getAttribute('data-theme');
-    const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+    const newTheme = body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
     body.setAttribute('data-theme', newTheme);
-    document.getElementById('theme-toggle').innerText = newTheme === 'light' ? '☀️' : '🌙';
+    localStorage.setItem('Promptly-theme', newTheme);
+    themeToggle.innerText = newTheme === 'light' ? '🌙' : '☀️';
 };
 
 window.onload = () => {

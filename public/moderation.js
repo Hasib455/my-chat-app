@@ -150,6 +150,7 @@
     try {
       const data = await api('/api/moderation/reports?status=' + encodeURIComponent(filter));
       reportsCache = Array.isArray(data.reports) ? data.reports : [];
+      renderSummary(data.summary);
       renderReports();
     } catch (error) {
       reportsCache = [];
