@@ -34,6 +34,13 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? 'Unknown date' : date.toLocaleString();
   };
+  function cacheEvidence(reportId, evidence) {
+    evidenceCache.delete(reportId);
+    evidenceCache.set(reportId, evidence);
+    while (evidenceCache.size > 10) {
+      evidenceCache.delete(evidenceCache.keys().next().value);
+    }
+  }
   async function api(url, options = {}) {
     const response = await fetch(url, {
       ...options,
@@ -86,13 +93,15 @@
       evidenceStatus.textContent = 'Loading conversation evidence…';
       try {
         let evidence = evidenceCache.get(report.id);
-        if (!evidence) {
+        if (evidence) {
+          cacheEvidence(report.id, evidence);
+        } else {
           const data = await api('/api/moderation/reports/' + encodeURIComponent(report.id) + '/evidence');
           evidence = {
             transcript: Array.isArray(data.transcript) ? data.transcript : [],
             images: Array.isArray(data.images) ? data.images : []
           };
-          evidenceCache.set(report.id, evidence);
+          cacheEvidence(report.id, evidence);
         }
 
         evidence.transcript.forEach((entry) => {
