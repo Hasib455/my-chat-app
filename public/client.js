@@ -430,7 +430,7 @@ function hideAiMentionMenu() {
 }
 function insertAiMention() {
     const value = msgInput.value;
-    const match = value.match(/(^|\\s)@[^\\s]*$/);
+    const match = value.match(/(^|\s)@[^\s]*$/);
     const prefix = match ? value.slice(0, match.index + match[1].length) : value;
     msgInput.value = prefix + '@ai ';
     hideAiMentionMenu();
@@ -438,7 +438,7 @@ function insertAiMention() {
     msgInput.setSelectionRange(msgInput.value.length, msgInput.value.length);
 }
 function updateAiMentionMenu() {
-    const match = msgInput.value.match(/(^|\\s)@([\\w]*)$/);
+    const match = msgInput.value.match(/(^|\s)@([\w]*)$/);
     const query = match ? match[2].toLowerCase() : null;
     const shouldShow = query !== null && ('ai'.startsWith(query) || 'promptly'.startsWith(query));
     aiMentionMenu.hidden = !shouldShow;
