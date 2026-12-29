@@ -235,6 +235,10 @@ io.on('connection', (socket) => {
      */
     socket.on('find-partner', (data) => {
         if (rooms[socket.id] || !allowRateLimitedEvent(socket.data, 'lastFindPartnerAt', 1000)) return;
+        if (data?.adultConfirmed !== true) {
+            socket.emit('match-error', { message: 'Promptly is intended for adults aged 18 and over.' });
+            return;
+        }
         const profile = normalizeMatchProfile(data);
         if (!profile) return;
         // Keep public profile fields bounded and normalized before matchmaking.
