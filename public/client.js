@@ -15,12 +15,24 @@ let mediaRecorder;
 let audioChunks = [];
 let recordingStream;
 let recordingTimeout;
-const rtcConfig = { 
+const fallbackRtcConfig = {
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' }
-    ] 
+    ]
 };
+
+async function loadRtcConfig() {
+    try {
+        const response = await fetch('/api/rtc-config', { cache: 'no-store' });
+        if (!response.ok) throw new Error('RTC configuration unavailable');
+        const config = await response.json();
+        if (Array.isArray(config.iceServers) && config.iceServers.length) return config;
+    } catch (error) {
+        console.warn('Using fallback STUN configuration:', error.message);
+    }
+    return fallbackRtcConfig;
+}
 let chatHistory = []; 
 let isFocused = true;
 let unreadCount = 0;
@@ -379,7 +391,9 @@ async function startVideoCall(isOfferer) {
         localVid.srcObject = localStream;
         localVid.play?.().catch(() => {});
 
-        peerConnection = new RTCPeerConnection(rtcConfig);
+        const connectionConfig = await loadRtcConfig();
+        if (callAttemptId !== attemptId) return;
+        peerConnection = new RTCPeerConnection(connectionConfig);
         localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
 
         const activeConnection = peerConnection;
