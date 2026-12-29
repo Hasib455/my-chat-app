@@ -3,7 +3,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
-const { randomUUID } = require('crypto');
+const { randomUUID, timingSafeEqual } = require('crypto');
 const { GoogleGenAI } = require("@google/genai");
 
 // Debugging check: this will print 'true' if the key loaded correctly
@@ -39,7 +39,8 @@ const roomHistory = new Map();
 const roomAiUsage = new Map();
 const AI_REQUEST_COOLDOWN_MS = 8_000;
 const AI_ROOM_LIMIT = 12;
-const AI_PROMPT_MAX_LENGTH = 1_200; 
+const AI_PROMPT_MAX_LENGTH = 1_200;
+const AI_UNLOCK_CODE = process.env.PROMPTLY_AI_UNLOCK_CODE || '';
 
 io.on('connection', (socket) => {
     console.log('A user connected:', socket.id);
@@ -78,7 +79,7 @@ io.on('connection', (socket) => {
             rooms[socket.id] = roomId;
             rooms[partner.id] = roomId;
             roomHistory.set(roomId, []);
-            roomAiUsage.set(roomId, { count: 0, inFlight: false });
+            roomAiUsage.set(roomId, { count: 0, inFlight: false, bypassEnabled: false });
 
             // NEW FUNCTION: Calculate shared interests to mention them in chat
             const shared = userInterests.filter(i => partner.interests.includes(i));
@@ -105,6 +106,25 @@ io.on('connection', (socket) => {
                 });
             }
         }
+    });
+
+    // Secret, server-validated room unlock. The code is never broadcast as a chat message.
+    socket.on('unlock-ai-limits', (data) => {
+        const roomId = rooms[socket.id];
+        const supplied = typeof data?.code === 'string' ? data.code : '';
+        if (!roomId || !AI_UNLOCK_CODE || supplied.length > 256) return;
+        const expectedBuffer = Buffer.from(AI_UNLOCK_CODE);
+        const suppliedBuffer = Buffer.from(supplied);
+        const valid = expectedBuffer.length === suppliedBuffer.length && timingSafeEqual(expectedBuffer, suppliedBuffer);
+        if (!valid) {
+            socket.emit('ai-unlock-result', { ok: false, message: 'That unlock code is not valid.' });
+            return;
+        }
+        const usage = roomAiUsage.get(roomId);
+        if (!usage) return;
+        usage.bypassEnabled = true;
+        roomAiUsage.set(roomId, usage);
+        io.to(roomId).emit('ai-unlock-result', { ok: true, message: 'Private AI mode enabled for this chat. The room question cap and cooldown are lifted.' });
     });
 
     /**
@@ -150,13 +170,13 @@ io.on('connection', (socket) => {
             sendAiNotice('I’m already answering a question in this chat — give me a moment. 😊');
             return;
         }
-        if (usage.count >= AI_ROOM_LIMIT) {
+        if (!usage.bypassEnabled && usage.count >= AI_ROOM_LIMIT) {
             sendAiNotice(`This chat has reached its ${AI_ROOM_LIMIT}-question AI limit. Start a new chat to continue.`);
             return;
         }
         const now = Date.now();
         const waitMs = AI_REQUEST_COOLDOWN_MS - (now - (socket.data.aiLastRequestAt || 0));
-        if (waitMs > 0) {
+        if (!usage.bypassEnabled && waitMs > 0) {
             sendAiNotice(`One sec! You can ask me again in ${Math.ceil(waitMs / 1000)} seconds.`);
             return;
         }
