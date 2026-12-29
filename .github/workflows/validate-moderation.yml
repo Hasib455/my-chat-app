@@ -3,10 +3,10 @@ name: Validate moderation branch
 on:
   push:
     branches:
-      - feat/reporting-moderation
+      - feat/reporting-moderation-clean
   pull_request:
     branches:
-      - feat/ai-usage-guardrails
+      - main
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
       - name: Check out branch
         uses: actions/checkout@v4
         with:
-          ref: feat/reporting-moderation
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
       - name: Set up Node
         uses: actions/setup-node@v4
