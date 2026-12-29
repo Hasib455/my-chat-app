@@ -5,6 +5,7 @@ let localStream;
 let peerConnection;
 let isStartingCall = false;
 let callStatus = 'idle';
+let callAttemptId = 0;
 let activeCallRequestId = null;
 let callRequestTimeout = null;
 let callConnectionTimeout = null;
@@ -357,11 +358,22 @@ async function startVideoCall(isOfferer) {
         const localVid = document.getElementById('local-video');
         const remoteVid = document.getElementById('remote-video');
         const remotePlaceholder = document.getElementById('remote-video-placeholder');
+        const attemptId = ++callAttemptId;
         overlay.style.display = 'flex';
         remotePlaceholder.hidden = false;
         remoteVid.srcObject = null;
+        callConnectionTimeout = setTimeout(() => {
+            if (callAttemptId === attemptId && callStatus !== 'idle') {
+                endCall(true, 'Camera setup or network connection timed out. Please try again.');
+            }
+        }, 45_000);
 
         localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        if (callAttemptId !== attemptId) {
+            localStream.getTracks().forEach(track => track.stop());
+            localStream = null;
+            return;
+        }
         localVid.srcObject = localStream;
         localVid.play?.().catch(() => {});
 
@@ -369,11 +381,6 @@ async function startVideoCall(isOfferer) {
         localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
 
         const activeConnection = peerConnection;
-        callConnectionTimeout = setTimeout(() => {
-            if (peerConnection === activeConnection && activeConnection.connectionState !== 'connected') {
-                endCall(true, 'The call could not connect. Your network may require a TURN relay.');
-            }
-        }, 35_000);
 
         activeConnection.onicecandidate = (event) => {
             if (event.candidate && peerConnection === activeConnection) {
@@ -511,6 +518,7 @@ recordBtn.onclick = async () => {
  */
 function endCall(notifyPartner = true, message = '') {
     const wasActive = callStatus !== 'idle';
+    callAttemptId += 1;
     clearCallTimers();
     isStartingCall = false;
     if (localStream) {
