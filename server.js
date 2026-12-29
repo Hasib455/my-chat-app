@@ -3,6 +3,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+const { randomUUID } = require('crypto');
 const { GoogleGenAI } = require("@google/genai");
 
 // Debugging check: this will print 'true' if the key loaded correctly
@@ -107,16 +108,9 @@ io.on('connection', (socket) => {
         if (!roomId) return;
 
         // 1. Send the original message to both users first
-        socket.emit('receive-message', { 
-            sender: 'Me', 
-            type: data.type, 
-            text: data.text 
-        });
-        socket.to(roomId).emit('receive-message', { 
-            sender: users[socket.id], 
-            type: data.type, 
-            text: data.text 
-        });
+        const message = { id: randomUUID(), type: data.type, text: data.text };
+        socket.emit('receive-message', { ...message, sender: 'Me' });
+        socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
 
         // 2. AI Check: Only trigger if the message starts with @ai
         if (data.type === 'text' && data.text.toLowerCase().startsWith('@ai')) {
@@ -138,6 +132,7 @@ io.on('connection', (socket) => {
                 const aiResponse = result.text;
 
                 io.to(roomId).emit('receive-message', {
+                    id: randomUUID(),
                     sender: 'CyberAI ✨',
                     type: 'text',
                     text: aiResponse
@@ -153,12 +148,14 @@ io.on('connection', (socket) => {
      */
     socket.on('send-reaction', (data) => {
         const roomId = rooms[socket.id];
-        if (roomId) {
-            // Send the emoji to the partner
-            socket.to(roomId).emit('receive-reaction', { 
-                emoji: data.emoji 
-            });
-        }
+        const allowedEmojis = new Set(['❤️', '🔥', '😂', '👍', '✨', '😮']);
+        if (!roomId || !data || typeof data.messageId !== 'string' ||
+            data.messageId.length > 100 || !allowedEmojis.has(data.emoji)) return;
+
+        socket.to(roomId).emit('receive-reaction', {
+            messageId: data.messageId,
+            emoji: data.emoji
+        });
     });
 
     /**
@@ -212,8 +209,9 @@ io.on('connection', (socket) => {
     socket.on('send-voice', (data) => {
         const roomId = rooms[socket.id];
         if (roomId) {
-            socket.emit('receive-message', { sender: 'Me', type: 'audio', text: data.blob });
-            socket.to(roomId).emit('receive-message', { sender: users[socket.id], type: 'audio', text: data.blob });
+            const message = { id: randomUUID(), type: 'audio', text: data.blob };
+            socket.emit('receive-message', { ...message, sender: 'Me' });
+            socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
         }
     });
 
