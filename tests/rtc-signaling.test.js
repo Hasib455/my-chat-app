@@ -30,3 +30,21 @@ test('RTC signal queue is bounded and reset clears stale call state', async () =
     assert.equal(queue.pending.length, 0);
     assert.equal(queue.connection, null);
 });
+
+test('local SDP is sent before any queued ICE candidates', () => {
+    const queue = new RtcSignalQueue();
+    const sent = [];
+    const send = (signal) => sent.push(signal);
+
+    queue.sendLocalCandidate({ candidate: 'candidate-1' }, send);
+    queue.sendLocalCandidate({ candidate: 'candidate-2' }, send);
+    assert.deepEqual(sent, []);
+
+    queue.signalLocalDescription({ type: 'offer', sdp: 'v=0' }, send);
+    assert.deepEqual(sent.map((signal) => signal.sdp ? 'sdp' : signal.candidate), [
+        'sdp', 'candidate-1', 'candidate-2'
+    ]);
+
+    queue.sendLocalCandidate({ candidate: 'candidate-3' }, send);
+    assert.equal(sent[3].candidate, 'candidate-3');
+});
