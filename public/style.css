@@ -83,6 +83,10 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 #start-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
 #start-btn:disabled { opacity: .65; cursor: wait; transform: none; }
+#search-status { min-height: 22px; margin-top: 14px; color: var(--muted); text-align: center; font-size: .84rem; }
+#cancel-search-btn { align-self: center; padding: 9px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--panel-soft); cursor: pointer; }
+#cancel-search-btn:hover { background: var(--panel-hover); }
+#cancel-search-btn:disabled { opacity: .55; cursor: wait; }
 
 #chat-header {
     min-height: 76px; padding: 14px 20px; display: flex; align-items: center;
