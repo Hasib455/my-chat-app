@@ -505,3 +505,17 @@ html, body {
     #connection-banner {align-items:flex-start;font-size:.74rem;padding:9px 11px}
     #connection-retry {font-size:.7rem;padding:7px 9px}
 }
+
+
+/* Give users a simple way to clear the profile stored on this device. */
+#setup .privacy-clear-btn {
+    display:block;margin:13px auto 0;padding:7px 10px;border:0;
+    color:var(--muted);background:transparent;font-size:.72rem;
+    text-decoration:underline;text-underline-offset:3px;cursor:pointer;
+}
+#setup .privacy-clear-btn:hover { color:var(--accent); }
+#setup .privacy-clear-btn[hidden] { display:none!important; }
+#setup .privacy-status {
+    min-height:1em;margin:5px 0 0;color:var(--muted);
+    text-align:center;font-size:.68rem;line-height:1.4;
+}
