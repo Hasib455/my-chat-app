@@ -1029,6 +1029,18 @@ window.onload = () => {
     // Restore the last-used matching profile after a reconnect or page refresh.
     if (savedName && nameInput.value === "") nameInput.value = savedName;
     if (savedInterests && interestsInput.value === "") interestsInput.value = savedInterests;
+
+    const clearSavedProfileBtn = document.getElementById('clear-saved-profile');
+    const savedProfileStatus = document.getElementById('saved-profile-status');
+    clearSavedProfileBtn.hidden = !savedName && !savedInterests;
+    clearSavedProfileBtn.onclick = () => {
+        localStorage.removeItem('Promptly-name');
+        localStorage.removeItem('Promptly-interests');
+        nameInput.value = '';
+        interestsInput.value = '';
+        clearSavedProfileBtn.hidden = true;
+        savedProfileStatus.textContent = 'Your saved name and interests were cleared from this device.';
+    };
 };
 
 // Emoji Bar functionality
