@@ -25,7 +25,7 @@ test('report transcript includes only bounded recent text entries', () => {
         text: String(index) + 'x'.repeat(1600),
         createdAt: '2026-12-29T00:00:00.000Z'
     }));
-    entries.splice(3, 0, { sender: 'Image', type: 'image' });
+    entries.splice(3, 0, { sender: 'Image', type: 'image', text: 'data:image/png;base64,abc' });
 
     const transcript = buildReportTranscript(entries);
     assert.equal(transcript.length, 24);
