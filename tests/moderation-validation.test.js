@@ -20,7 +20,7 @@ test('moderation status updates accept only canonical UUID report IDs', () => {
 });
 
 test('report transcript includes only bounded recent text entries', () => {
-    const entries = Array.from({ length: 26 }, (_, index) => ({
+    const entries = Array.from({ length: 27 }, (_, index) => ({
         sender: 'A'.repeat(40),
         text: String(index) + 'x'.repeat(1600),
         createdAt: '2026-12-29T00:00:00.000Z'
