@@ -247,3 +247,40 @@ button { -webkit-tap-highlight-color: transparent; }
 .mention-copy { flex: 1; display: grid; gap: 2px; }
 .mention-copy small { color: var(--muted); font-size: .72rem; }
 #ai-mention-menu kbd { padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: .72rem; }
+
+
+/* Moderation report dialog */
+#report-dialog {
+    width: min(100% - 28px, 480px);
+    max-height: min(90dvh, 760px);
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    color: var(--text);
+    background: var(--panel);
+    box-shadow: 0 30px 100px rgba(0,0,0,.5);
+    backdrop-filter: blur(28px);
+}
+#report-dialog::backdrop { background: rgba(3,6,14,.72); backdrop-filter: blur(7px); }
+#report-form { padding: clamp(22px,5vw,32px); }
+.report-kicker { color: var(--accent); font-size: .68rem; font-weight: 700; letter-spacing: .19em; }
+#report-title { margin: 8px 0 6px; font: 700 1.65rem 'Space Grotesk',sans-serif; letter-spacing: -.04em; }
+.report-intro { margin: 0 0 22px; color: var(--muted); font-size: .9rem; line-height: 1.55; }
+#report-form label { display: block; margin: 14px 0 8px; font-size: .82rem; font-weight: 600; }
+#report-form select, #report-form textarea {
+    width: 100%; padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px;
+    outline: none; color: var(--text); background: var(--panel-soft); font: inherit;
+}
+#report-form select:focus, #report-form textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139,124,255,.14); }
+#report-form textarea { resize: vertical; min-height: 100px; line-height: 1.5; }
+#report-form select option { color: #172033; background: #fff; }
+#report-explanation-wrap[hidden] { display: none; }
+.report-counter { margin-top: 5px; text-align: right; color: var(--muted); font-size: .72rem; }
+.report-privacy { display: flex; gap: 10px; margin-top: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 13px; color: var(--muted); background: var(--panel-soft); font-size: .76rem; line-height: 1.5; }
+#report-error { min-height: 1.2em; margin: 10px 0 0; color: #ff9a9a; font-size: .8rem; }
+.report-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
+.report-actions button { min-height: 43px; padding: 0 16px; border-radius: 12px; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.report-cancel { border: 1px solid var(--line); color: var(--text); background: var(--panel-soft); }
+.report-submit { border: 0; color: white; background: linear-gradient(110deg,var(--accent-strong),#a16de8); }
+.report-submit:disabled { opacity: .6; cursor: wait; }
