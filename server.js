@@ -8,7 +8,7 @@ const { randomUUID, timingSafeEqual } = require('crypto');
 const { Pool } = require('pg');
 const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtcSignal } = require('./lib/realtime-validation');
 const { securityHeaders } = require('./lib/security-headers');
-const { hasReportedRoom, isValidReportId } = require('./lib/moderation-validation');
+const { hasReportedRoom, isValidReportId, buildReportTranscript } = require('./lib/moderation-validation');
 const { GoogleGenAI } = require("@google/genai");
 
 // Debugging check: this will print 'true' if the key loaded correctly
@@ -380,14 +380,11 @@ ${userQuery}`;
         const clients = io.sockets.adapter.rooms.get(roomId);
         const partnerId = clients ? [...clients].find((id) => id !== socket.id) : null;
         const reportedName = partnerId ? (users[partnerId] || 'Stranger') : 'Stranger';
-        const transcript = (roomHistory.get(roomId) || [])
-            .slice(-REPORT_TRANSCRIPT_LIMIT)
-            .filter((entry) => typeof entry.text === 'string')
-            .map((entry) => ({
-                sender: String(entry.sender || 'Stranger').slice(0, 32),
-                text: entry.text.slice(0, REPORT_MESSAGE_MAX_LENGTH),
-                createdAt: entry.createdAt || new Date().toISOString()
-            }));
+        const transcript = buildReportTranscript(
+            roomHistory.get(roomId) || [],
+            REPORT_TRANSCRIPT_LIMIT,
+            REPORT_MESSAGE_MAX_LENGTH
+        );
 
         roomReportInFlight.add(roomId);
         try {
