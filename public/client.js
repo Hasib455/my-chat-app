@@ -3,8 +3,12 @@ const socket = io();
 // State management
 let localStream;
 let peerConnection;
+let isStartingCall = false;
+const rtcSignalQueue = new window.PromptlyRtcSignalQueue();
 let mediaRecorder;
 let audioChunks = [];
+let recordingStream;
+let recordingTimeout;
 const rtcConfig = { 
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
@@ -244,8 +248,17 @@ function addMessage(data) {
         document.title = `(${unreadCount}) New Message!`;
     }
 
-    // Attach reaction click event
+    // Keep message reactions available to pointer and keyboard users.
+    msgDiv.tabIndex = 0;
+    msgDiv.setAttribute('role', 'group');
+    msgDiv.setAttribute('aria-label', `Message from ${data.sender || 'Stranger'}. Press Enter or Space to react.`);
     msgDiv.onclick = (e) => showReactionMenu(e, msgDiv);
+    msgDiv.onkeydown = (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            showReactionMenu(event, msgDiv);
+        }
+    };
 
     // Smart Auto-Scroll Calculation
     const threshold = 100; 
@@ -261,78 +274,170 @@ function addMessage(data) {
 /**
  * 4. MEDIA & FILE HANDLING
  */
-document.getElementById('image-input').onchange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            socket.emit('send-message', { 
-                type: 'image', 
-                text: ev.target.result 
-            });
-        };
-        reader.readAsDataURL(file);
+document.getElementById('image-input').onchange = (event) => {
+    const input = event.target;
+    const file = input.files[0];
+    if (!file) return;
+
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+        alert('Choose a PNG, JPEG, GIF, or WebP image.');
+        input.value = '';
+        return;
     }
+    // Base64 expands the file by roughly one third; stay below the server's 8 MB data-URL limit.
+    if (file.size > 5_500_000) {
+        alert('Images must be 5.5 MB or smaller.');
+        input.value = '';
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+        if (typeof reader.result !== 'string' || reader.result.length > 8_000_000) {
+            alert('This image is too large to send.');
+            return;
+        }
+        socket.emit('send-message', { type: 'image', text: reader.result });
+    };
+    reader.onerror = () => alert('Could not read that image. Please try another file.');
+    reader.readAsDataURL(file);
+    input.value = '';
 };
 
 /**
  * 4.5 VIDEO CALLING
  */
 async function startVideoCall(isOfferer) {
+    if (isStartingCall || peerConnection) return;
+    isStartingCall = true;
     try {
+        if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
+            throw new Error('Video calling is not supported by this browser.');
+        }
+
         const overlay = document.getElementById('video-overlay');
         const localVid = document.getElementById('local-video');
         const remoteVid = document.getElementById('remote-video');
-        
+
         localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        
-        overlay.style.display = 'flex'; // Show the UI
+        overlay.style.display = 'flex';
         localVid.srcObject = localStream;
 
         peerConnection = new RTCPeerConnection(rtcConfig);
-        
-        // Add tracks
         localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
 
-        peerConnection.onicecandidate = (e) => {
-            if (e.candidate) socket.emit('call-signal', { candidate: e.candidate });
+        const activeConnection = peerConnection;
+        activeConnection.onicecandidate = (event) => {
+            if (event.candidate && peerConnection === activeConnection) {
+                rtcSignalQueue.sendLocalCandidate(event.candidate, signal => socket.emit('call-signal', signal));
+            }
+        };
+        activeConnection.ontrack = (event) => {
+            if (peerConnection === activeConnection) {
+                remoteVid.srcObject = event.streams[0];
+            }
+        };
+        activeConnection.onconnectionstatechange = () => {
+            if (peerConnection !== activeConnection) return;
+            if (activeConnection.connectionState === 'failed' || activeConnection.connectionState === 'closed') {
+                endCall(false);
+            }
         };
 
-        peerConnection.ontrack = (e) => {
-            remoteVid.srcObject = e.streams[0];
-        };
+        rtcSignalQueue.attach(activeConnection);
 
         if (isOfferer) {
-            const offer = await peerConnection.createOffer();
-            await peerConnection.setLocalDescription(offer);
-            socket.emit('call-signal', { sdp: offer });
+            const offer = await activeConnection.createOffer();
+            await activeConnection.setLocalDescription(offer);
+            rtcSignalQueue.signalLocalDescription(activeConnection.localDescription, signal => socket.emit('call-signal', signal));
         }
-    } catch (err) {
-        alert("Camera access denied.");
+    } catch (error) {
+        endCall(false);
+        alert(error.name === 'NotAllowedError'
+            ? 'Camera or microphone permission was denied. Check your browser permissions and try again.'
+            : (error.message || 'Could not start the video call. Please try again.'));
+    } finally {
+        isStartingCall = false;
     }
 }
+
+async function applyRtcSignal(data, connection) {
+    if (!connection || connection !== peerConnection) return;
+    if (data.sdp) {
+        await connection.setRemoteDescription(data.sdp);
+        if (data.sdp.type === 'offer') {
+            const answer = await connection.createAnswer();
+            await connection.setLocalDescription(answer);
+            rtcSignalQueue.signalLocalDescription(connection.localDescription, signal => socket.emit('call-signal', signal));
+        }
+    } else if (data.candidate) {
+        await connection.addIceCandidate(data.candidate);
+    }
+}
+rtcSignalQueue.setApplySignal(applyRtcSignal);
+rtcSignalQueue.onError = (error) => {
+    console.error('WebRTC signaling failed:', error);
+    endCall(false);
+    alert('The video connection could not be established. Please try calling again.');
+};
 
 const recordBtn = document.getElementById('record-btn'); // Create this in HTML
 
 recordBtn.onclick = async () => {
-    if (!mediaRecorder || mediaRecorder.state === "inactive") {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaRecorder = new MediaRecorder(stream);
-        audioChunks = [];
-        
-        mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
-        mediaRecorder.onstop = () => {
-            const blob = new Blob(audioChunks, { type: 'audio/ogg; codecs=opus' });
-            const reader = new FileReader();
-            reader.onload = (ev) => socket.emit('send-voice', { blob: ev.target.result });
-            reader.readAsDataURL(blob);
-        };
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+        try {
+            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+                throw new Error('Voice recording is not supported by this browser.');
+            }
+            recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const preferredType = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus']
+                .find(type => MediaRecorder.isTypeSupported(type));
+            mediaRecorder = new MediaRecorder(recordingStream, preferredType ? { mimeType: preferredType } : undefined);
+            audioChunks = [];
 
-        mediaRecorder.start();
-        recordBtn.innerText = "🛑 Stop";
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data && event.data.size) audioChunks.push(event.data);
+            };
+            mediaRecorder.onstop = () => {
+                clearTimeout(recordingTimeout);
+                const mimeType = mediaRecorder?.mimeType || audioChunks[0]?.type || 'audio/webm';
+                const blob = new Blob(audioChunks, { type: mimeType });
+                recordingStream?.getTracks().forEach(track => track.stop());
+                recordingStream = null;
+                recordBtn.innerText = '🎙 Record';
+                mediaRecorder = null;
+                audioChunks = [];
+
+                if (!blob.size) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    if (typeof reader.result !== 'string' || reader.result.length > 8_000_000) {
+                        alert('That voice note is too large to send. Try a shorter recording.');
+                        return;
+                    }
+                    socket.emit('send-voice', { blob: reader.result });
+                };
+                reader.onerror = () => alert('Could not process that voice note. Please try again.');
+                reader.readAsDataURL(blob);
+            };
+
+            mediaRecorder.start();
+            recordBtn.innerText = '🛑 Stop';
+            recordingTimeout = setTimeout(() => {
+                if (mediaRecorder?.state === 'recording') mediaRecorder.stop();
+            }, 25_000);
+        } catch (error) {
+            recordingStream?.getTracks().forEach(track => track.stop());
+            recordingStream = null;
+            mediaRecorder = null;
+            recordBtn.innerText = '🎙 Record';
+            alert(error.name === 'NotAllowedError'
+                ? 'Microphone permission was denied. Check your browser permissions and try again.'
+                : (error.message || 'Could not start voice recording.'));
+        }
     } else {
         mediaRecorder.stop();
-        recordBtn.innerText = "🎤 Record";
     }
 };
 
@@ -341,23 +446,23 @@ recordBtn.onclick = async () => {
  */
 function endCall(notifyPartner = true) {
     const overlay = document.getElementById('video-overlay');
-    
-    // Stop all camera/mic tracks
     if (localStream) {
         localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
     }
-    
-    // Close Peer Connection
     if (peerConnection) {
+        peerConnection.onicecandidate = null;
+        peerConnection.ontrack = null;
+        peerConnection.onconnectionstatechange = null;
         peerConnection.close();
         peerConnection = null;
     }
+    rtcSignalQueue.reset();
+    document.getElementById('local-video').srcObject = null;
+    document.getElementById('remote-video').srcObject = null;
+    overlay.style.display = 'none';
 
-    overlay.style.display = 'none'; // Hide UI
-    
-    if (notifyPartner) {
-        socket.emit('end-call');
-    }
+    if (notifyPartner) socket.emit('end-call');
 }
 
 // Button listener
@@ -626,17 +731,8 @@ socket.on('call-response', (data) => {
     }
 });
 
-socket.on('call-signal', async (data) => {
-    if (data.sdp) {
-        await peerConnection.setRemoteDescription(new RTCSessionDescription(data.sdp));
-        if (data.sdp.type === 'offer') {
-            const answer = await peerConnection.createAnswer();
-            await peerConnection.setLocalDescription(answer);
-            socket.emit('call-signal', { sdp: answer });
-        }
-    } else if (data.candidate) {
-        await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
-    }
+socket.on('call-signal', (data) => {
+    if (data && (data.sdp || data.candidate)) rtcSignalQueue.receive(data);
 });
 
 /**
@@ -661,7 +757,7 @@ window.onload = () => {
 };
 
 // Emoji Bar functionality
-document.querySelectorAll('#emoji-bar span').forEach(emojiSpan => {
+document.querySelectorAll('#emoji-bar button').forEach(emojiSpan => {
     emojiSpan.onclick = () => {
         msgInput.value += emojiSpan.innerText;
         msgInput.focus();
