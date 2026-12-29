@@ -1,0 +1,60 @@
+# Promptly
+
+Promptly is a lightweight, real-time chat experience that matches people for one-to-one conversations based on shared interests, with fallback random matching.
+
+## Features
+
+- Interest-based matchmaking with random fallback
+- Real-time text chat, image sharing, voice notes, and peer-to-peer video calls
+- Message reactions and a shared AI assistant using Gemini
+- Optional private AI unlock and per-room usage guardrails
+- User-submitted moderation reports with bounded recent text and image evidence
+- Private Safety Desk for report review and retention management
+- Responsive dark/light chat interface
+
+## Runtime
+
+- Node.js (CI validates on Node 22)
+- Express 5 and Socket.IO 4
+- PostgreSQL (Neon is supported) for moderation reports
+- Render web service deployment
+
+## Environment variables
+
+Configure these in the hosting provider, not in source control:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `PORT` | Platform-provided | HTTP listener port |
+| `DATABASE_URL` | Recommended | PostgreSQL connection for report storage |
+| `GOOGLE_API_KEY` | Optional | Gemini-powered shared assistant |
+| `PROMPTLY_AI_UNLOCK_CODE` | Optional | Private room AI usage unlock |
+| `PROMPTLY_MODERATION_ADMIN_KEY` | Recommended with database | Private Safety Desk access |
+
+Generate a moderation key locally with `openssl rand -hex 32`. Never paste secrets into issues, commits, screenshots, or chat messages.
+
+## Local development
+
+```bash
+npm install
+npm test
+npm start
+```
+
+The app listens on `PORT` when provided, otherwise port 3000. Open `http://localhost:3000`.
+
+## Moderation and privacy boundaries
+
+- Unreported conversations are not written to the moderation database.
+- A submitted report stores up to the latest 24 text messages and up to 3 recent eligible images (each bounded to roughly 750 KB).
+- Voice notes are not copied into report evidence.
+- Reports remain pending until reviewed. A report moved to reviewed, dismissed, or actioned is scheduled for deletion after 7 days.
+- Report submission ends the active chat for both participants.
+- The Safety Desk is served at `/moderation.html`; keep its access key private.
+- The `/healthz` endpoint checks process liveness, not PostgreSQL availability.
+
+See [the operations runbook](docs/operations-runbook.md) and [moderation setup](docs/moderation-setup.md) for deployment and operational details.
+
+## Validation
+
+GitHub Actions runs syntax checks, the Node test suite against PostgreSQL, a production dependency audit, and whitespace validation on pushes and pull requests.
