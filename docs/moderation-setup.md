@@ -7,7 +7,7 @@ Set these variables on the Render web service:
 - `DATABASE_URL`: Neon PostgreSQL connection string. Keep it private; never commit it or paste it into chat.
 - `PROMPTLY_MODERATION_ADMIN_KEY`: a long random secret used to unlock the private moderation dashboard. Generate one locally with `openssl rand -hex 32`, then paste it directly into Render's Environment Variables.
 
-The server creates/updates the `moderation_reports` table from `db/schema.sql at startup. Report submission stays unavailable until that migration succeeds. If Neon is unreachable, ordinary chat remains available.
+The server creates/updates the `moderation_reports` table from `db/schema.sql` at startup. Report submission stays unavailable until that migration succeeds. If Neon is unreachable, ordinary chat remains available.
 
 ## Dashboard
 
