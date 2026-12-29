@@ -7,7 +7,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="style.css?v=promptly-video-1">
+    <link rel="stylesheet" href="style.css?v=promptly-resilience-1">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Toggle colour theme" title="Toggle theme">☀️</button>
@@ -31,6 +31,10 @@
                 <button id="leave-btn" type="button" title="Leave chat" aria-label="Leave chat">×</button>
             </nav>
         </header>
+        <section id="connection-banner" role="status" aria-live="polite" hidden>
+            <span id="connection-message">Connection interrupted. Reconnecting…</span>
+            <button id="connection-retry" type="button" hidden>Find a new partner</button>
+        </section>
 
         <section id="video-overlay" aria-label="Video call">
             <video id="remote-video" autoplay playsinline></video>
@@ -93,6 +97,6 @@
 
     <script src="/socket.io/socket.io.js"></script>
     <script src="rtc-signaling.js?v=1"></script>
-    <script src="client.js?v=promptly-atelier-2"></script>
+    <script src="client.js?v=promptly-resilience-1"></script>
 </body>
 </html>
