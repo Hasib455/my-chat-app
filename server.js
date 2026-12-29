@@ -14,6 +14,7 @@ const { CallRegistry } = require('./lib/call-registry');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { normalizeAiResponse } = require('./lib/ai-response');
+const { isSafeTenorMediaUrl } = require('./lib/gif-validation');
 const { GoogleGenAI } = require("@google/genai");
 
 const { createOptionalAiClient } = require('./lib/optional-ai-client');
@@ -44,6 +45,54 @@ app.get('/api/rtc-config', createRateLimiter({
         })
     });
 });
+// GIF search is proxied server-side so the Tenor API key is never exposed to browsers.
+app.get('/api/gifs/search', createRateLimiter({
+    limit: 30,
+    windowMs: 60 * 1000,
+    message: 'GIF search is moving a little fast. Please wait a moment.'
+}), async (req, res) => {
+    const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+    if (!query) return res.status(400).json({ error: 'Enter a search term.' });
+    if (!process.env.TENOR_API_KEY) {
+        return res.status(503).json({ error: 'GIF search is not configured yet. Add TENOR_API_KEY in the hosting environment.' });
+    }
+
+    try {
+        const params = new URLSearchParams({
+            q: query,
+            key: process.env.TENOR_API_KEY,
+            client_key: 'promptly',
+            limit: '24',
+            media_filter: 'gif,tinygif',
+            contentfilter: 'high'
+        });
+        const response = await fetch('https://tenor.googleapis.com/v2/search?' + params, {
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(7000)
+        });
+        if (!response.ok) throw new Error('GIF provider returned ' + response.status);
+        const payload = await response.json();
+        const results = (Array.isArray(payload.results) ? payload.results : [])
+            .map((item) => {
+                const gifUrl = item?.media_formats?.gif?.url;
+                const previewUrl = item?.media_formats?.tinygif?.url;
+                if (!isSafeTenorMediaUrl(gifUrl)) return null;
+                return {
+                    id: String(item.id || '').slice(0, 80),
+                    url: gifUrl,
+                    preview: isSafeTenorMediaUrl(previewUrl) ? previewUrl : gifUrl,
+                    description: String(item.content_description || 'GIF').slice(0, 100)
+                };
+            })
+            .filter(Boolean);
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ results });
+    } catch (error) {
+        console.error('GIF search failed:', error.message);
+        return res.status(502).json({ error: 'GIF search is temporarily unavailable. Please try again.' });
+    }
+});
+
 const server = http.createServer(app);
 
 /** 
@@ -357,10 +406,12 @@ io.on('connection', (socket) => {
         if (!allowRateLimitedEvent(socket.data, 'lastMessageAt', 150)) return;
         if (!roomId || !data || typeof data.text !== 'string') return;
 
-        const messageType = data.type === 'image' ? 'image' : 'text';
+        const messageType = data.type === 'image' ? 'image' : (data.type === 'gif' ? 'gif' : 'text');
         if (messageType === 'image') {
             // Large base64 payloads get a stricter per-socket limit than ordinary text.
             if (!isSafeImageDataUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastImageAt', 2000)) return;
+        } else if (messageType === 'gif') {
+            if (!isSafeTenorMediaUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastGifAt', 1000)) return;
         } else if (data.text.length > 4000) {
             return;
         }
@@ -377,7 +428,7 @@ io.on('connection', (socket) => {
             });
             if (history.length > 24) history.splice(0, history.length - 24);
             roomHistory.set(roomId, history);
-        } else if (data.text.length <= REPORT_IMAGE_MAX_DATA_URL_LENGTH) {
+        } else if (messageType === 'image' && data.text.length <= REPORT_IMAGE_MAX_DATA_URL_LENGTH) {
             // Keep only a tiny, bounded evidence window in memory; no media is persisted unless a report is submitted.
             const images = roomImages.get(roomId) || [];
             images.push({
