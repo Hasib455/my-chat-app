@@ -32,6 +32,11 @@ test('declined, cancelled, and expired requests cannot be accepted later', () =>
     assert.equal(calls.cancel('room-a', 'alice', 'cancel-me', 2001) !== null, true);
     assert.equal(calls.respond('room-a', 'bob', 'cancel-me', true, 2002).ok, false);
 
+    calls.request('room-a', 'alice', 'accepted-cancel', 2500);
+    calls.respond('room-a', 'bob', 'accepted-cancel', true, 2501);
+    assert.equal(calls.cancel('room-a', 'alice', 'accepted-cancel', 2502) !== null, true);
+    assert.equal(calls.get('room-a'), null);
+
     calls.request('room-a', 'alice', 'expire-me', 3000);
     assert.equal(calls.get('room-a', 33_001), null);
 });
