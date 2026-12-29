@@ -818,6 +818,7 @@ socket.on('chat-started', (data) => {
     }
 
     chatHistory = [startMsg];
+    chatHistoryTrimmed = false;
 });
 
 socket.on('receive-message', (data) => {
