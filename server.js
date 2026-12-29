@@ -72,7 +72,7 @@ app.get('/api/gifs/search', createRateLimiter({
         });
         if (!response.ok) throw new Error('GIF provider returned ' + response.status);
         const payload = await response.json();
-        const results = (Array.isArray(payload.results) ? payload.results : [])
+        const results = (Array.isArray(payload.data) ? payload.data : [])
             .map((item) => {
                 const gifUrl = item?.images?.original?.url;
                 const previewUrl = item?.images?.fixed_width_small?.url;
