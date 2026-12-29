@@ -69,6 +69,10 @@ button { -webkit-tap-highlight-color: transparent; }
     letter-spacing: -.06em;
 }
 #setup h1::after { content: '.'; color: var(--accent); }
+#setup .setup-intro { max-width: 310px; margin: 0 auto 18px; color: var(--muted); text-align: center; font-size: .92rem; line-height: 1.65; }
+#setup .setup-note { margin: 18px 0 0; color: var(--muted); text-align: center; font-size: .72rem; letter-spacing: .015em; }
+#setup .setup-note span { color: var(--accent); margin-right: 4px; }
+
 #setup::before {
     content: 'MEET SOMEONE NEW'; display: block; text-align: center;
     color: var(--accent); font-size: .68rem; font-weight: 700; letter-spacing: .2em;
