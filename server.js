@@ -11,6 +11,7 @@ const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('./lib/moderation-validation');
 const { allowRateLimitedEvent } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
+const { createRateLimiter } = require('./lib/http-rate-limit');
 const { GoogleGenAI } = require("@google/genai");
 
 const ai = new GoogleGenAI({ 
@@ -18,6 +19,8 @@ const ai = new GoogleGenAI({
 });
 const app = express();
 app.disable('x-powered-by');
+// Render terminates TLS at one trusted reverse proxy; use its client IP for abuse controls.
+app.set('trust proxy', 1);
 app.use(securityHeaders);
 app.use(express.json({ limit: '2kb' }));
 
@@ -112,8 +115,56 @@ function hasAdminAccess(req) {
     return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+const moderationAuthFailures = new Map();
+let authFailureCleanupCounter = 0;
+
+function authorizeModerationRequest(req, res) {
+    const key = String(req.ip || req.socket?.remoteAddress || 'unknown');
+    const now = Date.now();
+    let failure = moderationAuthFailures.get(key);
+    if (failure && failure.resetAt <= now) {
+        moderationAuthFailures.delete(key);
+        failure = null;
+    }
+    if (failure && failure.count >= 8) {
+        const retryAfterSeconds = Math.max(1, Math.ceil((failure.resetAt - now) / 1000));
+        res.setHeader('Retry-After', String(retryAfterSeconds));
+        res.status(429).json({ error: 'Too many unsuccessful sign-in attempts. Try again later.', retryAfterSeconds });
+        return false;
+    }
+
+    if (!hasAdminAccess(req)) {
+        if (!failure) {
+            failure = { count: 0, resetAt: now + 15 * 60 * 1000 };
+            moderationAuthFailures.set(key, failure);
+        }
+        failure.count += 1;
+        authFailureCleanupCounter += 1;
+        if (authFailureCleanupCounter >= 100) {
+            authFailureCleanupCounter = 0;
+            for (const [ip, entry] of moderationAuthFailures) {
+                if (entry.resetAt <= now) moderationAuthFailures.delete(ip);
+            }
+            while (moderationAuthFailures.size > 10_000) {
+                moderationAuthFailures.delete(moderationAuthFailures.keys().next().value);
+            }
+        }
+        res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
+        return false;
+    }
+
+    moderationAuthFailures.delete(key);
+    return true;
+}
+
+app.use('/api/moderation', createRateLimiter({
+    limit: 120,
+    windowMs: 15 * 60 * 1000,
+    message: 'Too many moderation requests. Please wait before trying again.'
+}));
+
 app.get('/api/moderation/reports', async (req, res) => {
-    if (!hasAdminAccess(req)) return res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
+    if (!authorizeModerationRequest(req, res)) return;
     if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
     const status = typeof req.query.status === 'string' ? req.query.status : 'pending';
     const allowedStatuses = new Set(['pending', 'reviewed', 'dismissed', 'actioned', 'all']);
@@ -136,7 +187,7 @@ app.get('/api/moderation/reports', async (req, res) => {
 });
 
 app.patch('/api/moderation/reports/:id/status', async (req, res) => {
-    if (!hasAdminAccess(req)) return res.status(MODERATION_ADMIN_KEY ? 401 : 503).json({ error: 'Moderation access is unavailable.' });
+    if (!authorizeModerationRequest(req, res)) return;
     if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
     if (!isValidReportId(req.params.id)) {
         return res.status(400).json({ error: 'Invalid report ID.' });
