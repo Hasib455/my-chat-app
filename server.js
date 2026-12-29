@@ -9,7 +9,7 @@ const { Pool } = require('pg');
 const { normalizeMatchProfile, isSafeImageDataUrl, isSafeAudioDataUrl, isSafeRtcSignal } = require('./lib/realtime-validation');
 const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('./lib/moderation-validation');
-const { allowRateLimitedEvent } = require('./lib/socket-rate-limit');
+const { allowRateLimitedEvent, allowRateLimitedBurst } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
@@ -606,11 +606,14 @@ ${userQuery}`;
 
     socket.on('call-signal', (data) => {
         const roomId = rooms[socket.id];
-        if (!roomId || !allowRateLimitedEvent(socket.data, 'lastCallSignalAt', 25)) return;
+        if (!roomId || !isSafeRtcSignal(data)) return;
         const call = callRegistry.get(roomId);
-        if (call?.status === 'accepted' && isSafeRtcSignal(data)) {
-            socket.to(roomId).emit('call-signal', data);
-        }
+        if (call?.status !== 'accepted') return;
+        // Allow a short ICE-candidate burst, then cap sustained signaling traffic.
+        const signalAllowed = data.candidate
+            ? allowRateLimitedBurst(socket.data, 'callCandidateBucket', 40, 20)
+            : allowRateLimitedEvent(socket.data, 'lastCallDescriptionAt', 1000);
+        if (signalAllowed) socket.to(roomId).emit('call-signal', data);
     });
 
     socket.on('end-call', () => {
