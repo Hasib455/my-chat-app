@@ -12,6 +12,8 @@
   let token = sessionStorage.getItem('promptly-moderation-key') || '';
   let filter = 'pending';
   let idleTimer = null;
+  let searchTimer = null;
+  let reportsRequestId = 0;
   const IDLE_LOCK_MS = 15 * 60 * 1000;
 
   const labels = {
@@ -70,69 +72,72 @@
     if (report.explanation) card.append(make('p', 'explanation', report.explanation));
 
     const details = make('details');
+    const transcriptCount = Number(report.transcript_count) || 0;
     const imageCount = Number(report.image_count) || 0;
-    const evidenceCount = (Array.isArray(report.transcript) ? report.transcript.length : 0) + imageCount;
+    const evidenceCount = transcriptCount + imageCount;
     const summary = make('summary', '', 'Conversation evidence · ' + evidenceCount + ' items');
+    const evidenceStatus = make('p', 'meta', 'Conversation evidence is loaded only when you open this report.');
     const transcript = make('div', 'transcript');
-    (Array.isArray(report.transcript) ? report.transcript : []).forEach((entry) => {
-      const row = make('div', 'entry');
-      row.append(make('div', 'entry-head', ''));
-      const entryHead = row.querySelector('.entry-head');
-      entryHead.append(make('span', '', entry.sender || 'Stranger'), make('time', '', dateLabel(entry.createdAt)));
-      row.append(make('p', '', entry.text || ''));
-      transcript.append(row);
-    });
-    if (!transcript.childElementCount) transcript.append(make('p', 'meta', 'No text messages were captured.'));
+    const images = make('div', 'evidence-images');
 
-    if (imageCount > 0) {
-      const images = make('div', 'evidence-images');
-      const imageStatus = make('p', 'meta', 'Image evidence is loaded only when you open this report.');
-      const loadImages = async () => {
-        if (images.dataset.loaded === 'true' || images.dataset.loading === 'true') return;
-        images.dataset.loading = 'true';
-        imageStatus.textContent = 'Loading image evidence…';
-        try {
-          let items = evidenceCache.get(report.id);
-          if (!items) {
-            const data = await api('/api/moderation/reports/' + encodeURIComponent(report.id) + '/evidence');
-            items = Array.isArray(data.images) ? data.images : [];
-            evidenceCache.set(report.id, items);
-          }
-          items.forEach((item, index) => {
-            if (typeof item?.dataUrl !== 'string' ||
-                !/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(item.dataUrl) ||
-                item.dataUrl.length > 1_000_000) return;
-            const figure = make('figure', 'evidence-image');
-            const image = make('img');
-            image.src = item.dataUrl;
-            image.alt = 'Image evidence ' + (index + 1) + ' shared by ' + (item.sender || 'a chat participant');
-            image.loading = 'lazy';
-            image.decoding = 'async';
-            image.referrerPolicy = 'no-referrer';
-            figure.append(image, make('figcaption', '', (item.sender || 'Stranger') + ' · ' + dateLabel(item.createdAt)));
-            images.append(figure);
-          });
-          images.dataset.loaded = 'true';
-          imageStatus.textContent = images.childElementCount
-            ? 'Images shared in this chat'
-            : 'No eligible image evidence is available.';
-        } catch (error) {
-          if (error.status === 401) {
-            lockDesk();
-            return;
-          }
-          imageStatus.textContent = 'Could not load image evidence: ' + error.message;
-          images.dataset.loading = 'false';
+    const loadEvidence = async () => {
+      if (details.dataset.loaded === 'true' || details.dataset.loading === 'true') return;
+      details.dataset.loading = 'true';
+      evidenceStatus.textContent = 'Loading conversation evidence…';
+      try {
+        let evidence = evidenceCache.get(report.id);
+        if (!evidence) {
+          const data = await api('/api/moderation/reports/' + encodeURIComponent(report.id) + '/evidence');
+          evidence = {
+            transcript: Array.isArray(data.transcript) ? data.transcript : [],
+            images: Array.isArray(data.images) ? data.images : []
+          };
+          evidenceCache.set(report.id, evidence);
+        }
+
+        evidence.transcript.forEach((entry) => {
+          const row = make('div', 'entry');
+          row.append(make('div', 'entry-head', ''));
+          const entryHead = row.querySelector('.entry-head');
+          entryHead.append(make('span', '', entry.sender || 'Stranger'), make('time', '', dateLabel(entry.createdAt)));
+          row.append(make('p', '', entry.text || ''));
+          transcript.append(row);
+        });
+        if (!transcript.childElementCount) transcript.append(make('p', 'meta', 'No text messages were captured.'));
+
+        evidence.images.forEach((item, index) => {
+          if (typeof item?.dataUrl !== 'string' ||
+              !/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(item.dataUrl) ||
+              item.dataUrl.length > 1_000_000) return;
+          const figure = make('figure', 'evidence-image');
+          const image = make('img');
+          image.src = item.dataUrl;
+          image.alt = 'Image evidence ' + (index + 1) + ' shared by ' + (item.sender || 'a chat participant');
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          image.referrerPolicy = 'no-referrer';
+          figure.append(image, make('figcaption', '', (item.sender || 'Stranger') + ' · ' + dateLabel(item.createdAt)));
+          images.append(figure);
+        });
+        if (imageCount > 0 && !images.childElementCount) {
+          images.append(make('p', 'meta', 'No eligible image evidence is available.'));
+        }
+        details.dataset.loaded = 'true';
+        evidenceStatus.textContent = 'Conversation evidence loaded.';
+      } catch (error) {
+        if (error.status === 401) {
+          lockDesk();
           return;
         }
-        images.dataset.loading = 'false';
-      };
-      transcript.append(imageStatus, images);
-      details.addEventListener('toggle', () => {
-        if (details.open) loadImages();
-      });
-    }
-    details.append(summary, transcript);
+        evidenceStatus.textContent = 'Could not load conversation evidence: ' + error.message;
+      } finally {
+        details.dataset.loading = 'false';
+      }
+    };
+    details.append(summary, evidenceStatus, transcript, images);
+    details.addEventListener('toggle', () => {
+      if (details.open) loadEvidence();
+    });
     card.append(details);
 
     if (report.status === 'pending') {
@@ -160,39 +165,36 @@
   }
   function renderReports() {
     reportsEl.replaceChildren();
-    const query = searchInput.value.trim().toLowerCase();
-    const visible = reportsCache.filter((report) => {
-      if (!query) return true;
-      const transcriptText = Array.isArray(report.transcript)
-        ? report.transcript.map((entry) => (entry.sender || '') + ' ' + (entry.text || '')).join(' ')
-        : '';
-      return [
-        report.reported_name, report.reporter_name, report.reason,
-        report.explanation, report.status, transcriptText
-      ].filter(Boolean).join(' ').toLowerCase().includes(query);
-    });
+    const query = searchInput.value.trim();
+    const visible = reportsCache;
     loadStatus.textContent = query
-      ? visible.length + ' of ' + reportsCache.length + ' reports'
-      : reportsCache.length + (reportsCache.length === 1 ? ' report' : ' reports');
+      ? visible.length + ' matching reports'
+      : visible.length + (visible.length === 1 ? ' report' : ' reports');
     if (!visible.length) {
       const empty = make('div', 'panel empty');
       empty.append(make('strong', '', query ? 'No matching reports' : (filter === 'pending' ? 'All clear for now' : 'Nothing here yet')));
-      empty.append(make('span', '', query ? 'Try another name, reason, or phrase.' : (filter === 'pending' ? 'New reports will appear here when someone submits one.' : 'No reports match this filter.')));
+      empty.append(make('span', '', query ? 'Try another name, reason, or conversation phrase.' : (filter === 'pending' ? 'New reports will appear here when someone submits one.' : 'No reports match this filter.')));
       reportsEl.append(empty);
       return;
     }
     visible.forEach((report) => reportsEl.append(renderReport(report)));
   }
   async function loadReports() {
+    const requestId = ++reportsRequestId;
     reportsEl.replaceChildren();
     loadStatus.textContent = 'Loading…';
     try {
-      const data = await api('/api/moderation/reports?status=' + encodeURIComponent(filter));
+      const params = new URLSearchParams({ status: filter });
+      const query = searchInput.value.trim();
+      if (query) params.set('q', query);
+      const data = await api('/api/moderation/reports?' + params.toString());
+      if (requestId !== reportsRequestId) return;
       reportsCache = Array.isArray(data.reports) ? data.reports : [];
       evidenceCache.clear();
       renderSummary(data.summary);
       renderReports();
     } catch (error) {
+      if (requestId !== reportsRequestId) return;
       reportsCache = [];
       loadStatus.textContent = '';
       if (/401|access/i.test(error.message)) lockDesk();
@@ -216,6 +218,8 @@
   }
   function lockDesk(message = '') {
     clearTimeout(idleTimer);
+    clearTimeout(searchTimer);
+    reportsRequestId += 1;
     idleTimer = null;
     token = '';
     sessionStorage.removeItem('promptly-moderation-key');
@@ -228,7 +232,10 @@
     evidenceCache.clear();
     searchInput.value = '';
   }
-  searchInput.addEventListener('input', renderReports);
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(loadReports, 250);
+  });
   // Keep the moderator session short-lived on unattended or shared devices.
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((eventName) => {
     document.addEventListener(eventName, () => {
