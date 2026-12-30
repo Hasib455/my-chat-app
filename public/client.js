@@ -571,24 +571,62 @@ function addMessage(data) {
         document.title = `(${unreadCount}) New Message!`;
     }
 
+    // Explicit action affordance works with a normal click/tap on every device.
+    const actionTrigger = document.createElement('button');
+    actionTrigger.type = 'button';
+    actionTrigger.className = 'message-actions-trigger';
+    actionTrigger.setAttribute('aria-label', 'Message actions');
+    actionTrigger.title = 'Message actions';
+    actionTrigger.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"></path></svg>';
+    actionTrigger.onclick = (clickEvent) => showMessageActionMenu(clickEvent, msgDiv);
+    msgDiv.appendChild(actionTrigger);
+
     let longPressTimer = null;
+    let touchOrigin = null;
     const cancelLongPress = () => {
-        clearTimeout(longPressTimer);
+        if (longPressTimer !== null) clearTimeout(longPressTimer);
         longPressTimer = null;
         msgDiv.classList.remove('is-pressing');
     };
-    msgDiv.addEventListener('pointerdown', (pointerEvent) => {
-        if (pointerEvent.target.closest('button, a, input, audio')) return;
-        msgDiv.classList.add('is-pressing');
+    const openAfterHold = (x, y) => {
         longPressTimer = setTimeout(() => {
             longPressTimer = null;
-            showMessageActionMenu(pointerEvent, msgDiv);
+            showMessageActionMenu({
+                clientX: x, clientY: y,
+                preventDefault() {}, stopPropagation() {}
+            }, msgDiv);
             msgDiv.classList.remove('is-pressing');
         }, 520);
+    };
+    // Touch events are handled explicitly: Safari may cancel pointer events as
+    // it starts native text selection / callout, which used to swallow the hold.
+    msgDiv.addEventListener('touchstart', (touchEvent) => {
+        if (touchEvent.target.closest('button, a, input, audio')) return;
+        const touch = touchEvent.touches[0];
+        if (!touch) return;
+        touchOrigin = { x: touch.clientX, y: touch.clientY };
+        msgDiv.classList.add('is-pressing');
+        openAfterHold(touch.clientX, touch.clientY);
+    }, { passive: true });
+    msgDiv.addEventListener('touchmove', (touchEvent) => {
+        if (!touchOrigin || longPressTimer === null) return;
+        const touch = touchEvent.touches[0];
+        if (touch && (Math.abs(touch.clientX - touchOrigin.x) > 12 || Math.abs(touch.clientY - touchOrigin.y) > 12)) {
+            cancelLongPress();
+            touchOrigin = null;
+        }
+    }, { passive: true });
+    ['touchend', 'touchcancel'].forEach((eventName) => msgDiv.addEventListener(eventName, () => {
+        cancelLongPress();
+        touchOrigin = null;
+    }, { passive: true }));
+    msgDiv.addEventListener('pointerdown', (pointerEvent) => {
+        if (pointerEvent.pointerType !== 'mouse' || pointerEvent.button !== 0 ||
+            pointerEvent.target.closest('button, a, input, audio')) return;
+        msgDiv.classList.add('is-pressing');
+        openAfterHold(pointerEvent.clientX, pointerEvent.clientY);
     });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach((eventName) => {
-        msgDiv.addEventListener(eventName, cancelLongPress);
-    });
+    ['pointerup', 'pointercancel'].forEach((eventName) => msgDiv.addEventListener(eventName, cancelLongPress));
     msgDiv.addEventListener('contextmenu', (contextEvent) => {
         if (contextEvent.target.closest('button, a, input, audio')) return;
         contextEvent.preventDefault();
@@ -1595,13 +1633,15 @@ function applyMessageBubbleColor(hex) {
 }
 
 function applyWallpaper(dataUrl) {
-    if (typeof dataUrl !== 'string' || !/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 1_500_000) {
-        document.body.classList.remove('has-wallpaper');
-        document.body.style.removeProperty('--user-wallpaper');
+    const chatSurface = document.getElementById('chat-container');
+    if (!chatSurface) return;
+    if (typeof dataUrl !== 'string' || !/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 3_600_000) {
+        chatSurface.classList.remove('has-wallpaper');
+        chatSurface.style.removeProperty('--user-wallpaper');
         return;
     }
-    document.body.style.setProperty('--user-wallpaper', `url("${dataUrl}")`);
-    document.body.classList.add('has-wallpaper');
+    chatSurface.style.setProperty('--user-wallpaper', `url("${dataUrl}")`);
+    chatSurface.classList.add('has-wallpaper');
 }
 
 applyThemeMode(localStorage.getItem('Promptly-theme'));
@@ -1657,7 +1697,7 @@ wallpaperInput.onchange = (event) => {
     const image = new Image();
     image.onload = () => {
         try {
-            const scale = Math.min(1, 1800 / image.width, 1400 / image.height);
+            const scale = Math.min(1, 2560 / image.width, 2560 / image.height);
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.round(image.width * scale));
             canvas.height = Math.max(1, Math.round(image.height * scale));
@@ -1673,7 +1713,7 @@ wallpaperInput.onchange = (event) => {
                 const reader = new FileReader();
                 reader.onload = () => {
                     const dataUrl = reader.result;
-                    if (typeof dataUrl !== 'string' || dataUrl.length > 1_500_000) {
+                    if (typeof dataUrl !== 'string' || dataUrl.length > 3_600_000) {
                         wallpaperStatus.textContent = 'That image is too detailed to store here. Try a smaller image.';
                         return;
                     }
@@ -1687,7 +1727,7 @@ wallpaperInput.onchange = (event) => {
                 };
                 reader.onerror = () => { wallpaperStatus.textContent = 'Could not prepare that image. Please try another.'; };
                 reader.readAsDataURL(blob);
-            }, 'image/webp', 0.76);
+            }, 'image/webp', 0.9);
         } catch (error) {
             URL.revokeObjectURL(objectUrl);
             wallpaperStatus.textContent = error.message || 'Could not process that image.';
