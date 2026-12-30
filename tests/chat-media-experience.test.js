@@ -72,6 +72,9 @@ test('wallpapers show through the chat shell and message glass colours persist l
     assert.match(css, /#chat-container\.has-wallpaper\s*\{/);
     assert.match(client, /function deriveWallpaperAccent\(imageUrl\)/);
     assert.match(css, /--wallpaper-accent-rgb/);
+    assert.match(client, /wallpaper-portrait-source/);
+    assert.match(css, /wallpaper-portrait-source::after[\\s\\S]*?background-size:\\s*contain/);
+    assert.match(css, /#chat-container\.has-wallpaper::before[\\s\\S]*?filter:blur\\(26px\\)/);
     assert.match(css, /#chat-container\.has-wallpaper #messages\s*\{\s*background:\s*transparent/);
     assert.doesNotMatch(css, /body\.has-wallpaper/);
     assert.match(css, /background-size:\s*100% 100%, cover/);
@@ -105,7 +108,7 @@ test('mobile wallpaper storage, seen receipts and room exit are resilient', () =
     assert.doesNotMatch(client, /alert\("The stranger has disconnected\."\)/);
     assert.match(css, /right:\s*-7px;\s*bottom:\s*-7px/);
     assert.match(css, /\.image-viewer-actions\s*\{[^}]*top:\s*max\(14px/s);
-    assert.match(html, /style\.css\?v=promptly-header-popover-accent-1/);
+    assert.match(html, /style\.css\?v=promptly-wallpaper-lifecycle-1/);
     assert.match(html, /client\.js\?v=promptly-header-popover-accent-1/);
     assert.match(html, /<button id="leave-btn"[^>]*><svg/);
 });
@@ -137,6 +140,10 @@ test('desktop chat layout is user-selectable and chat exit is immediate', () => 
     assert.match(client, /function returnToSetup\(\)/);
     assert.match(client, /if \(socket\.connected\) socket\.emit\('leave-chat'\);\s*returnToSetup\(\);/);
     assert.match(client, /socket\.on\('partner-left', \(\) => \{\s*returnToSetup\(\);/);
+    assert.match(client, /window\.addEventListener\('pagehide'/);
+    assert.match(client, /navigator\.sendBeacon\('\/api\/session-close'/);
+    assert.match(read('server.js'), /app\.post\('\/api\/session-close'/);
+    assert.match(read('server.js'), /activeSocket\.disconnect\(true\)/);
     assert.match(css, /\.message-actions-trigger\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent/s);
     assert.match(html, /id="image-viewer-status"[^>]*aria-live="polite"/);
 });
@@ -183,6 +190,9 @@ test('header actions stay above chat content, animate smoothly and import copied
     assert.match(client, /headerToolsMenu\.hidePopover\(\)/);
     assert.match(css, /blur\(36px\) saturate\(165%\)/);
     assert.match(css, /transition:opacity \.18s ease,transform \.22s/);
+    assert.match(css, /#header-tools-menu > #save-btn[\\s\\S]*?106,201,187/);
+    assert.match(css, /#header-tools-menu > #call-btn[\\s\\S]*?76,150,92/);
+    assert.match(css, /#header-tools-menu\.header-tools-menu[\\s\\S]*?backdrop-filter:blur\\(30px\\)/);
     assert.match(html, /client\.js\?v=promptly-header-popover-accent-1/);
     assert.match(html, /style\.css\?v=promptly-header-popover-accent-1/);
 });
