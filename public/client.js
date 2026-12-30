@@ -674,15 +674,130 @@ rtcSignalQueue.onError = (error) => {
     endCall(true, 'The video connection could not be established. Please try calling again.');
 };
 
+const emojiPickerDialog = document.getElementById('emoji-picker-dialog');
+const emojiPickerSearch = document.getElementById('emoji-picker-search');
+const emojiPickerCategories = document.getElementById('emoji-picker-categories');
+const emojiPickerGrid = document.getElementById('emoji-picker-grid');
+const emojiPickerMore = document.getElementById('emoji-picker-more');
+const emojiPickerStatus = document.getElementById('emoji-picker-status');
+let emojiCatalogue = null;
+let emojiCataloguePromise = null;
+let emojiPickerContext = null;
+let emojiPickerCategory = 'All';
+let emojiPickerLimit = 120;
+const emojiCategoryNames = [
+    'All', 'Smileys & Emotion', 'People & Body', 'Animals & Nature',
+    'Food & Drink', 'Travel & Places', 'Activities', 'Objects', 'Symbols', 'Flags'
+];
+
+async function loadEmojiCatalogue() {
+    if (emojiCatalogue) return emojiCatalogue;
+    if (!emojiCataloguePromise) {
+        emojiCataloguePromise = fetch('/emoji-data.json', { cache: 'force-cache' })
+            .then((response) => {
+                if (!response.ok) throw new Error('Emoji catalogue could not be loaded.');
+                return response.json();
+            })
+            .then((items) => {
+                if (!Array.isArray(items) || items.length < 1000) throw new Error('Emoji catalogue is incomplete.');
+                emojiCatalogue = items;
+                return items;
+            });
+    }
+    return emojiCataloguePromise;
+}
+
+function renderEmojiCategories() {
+    emojiPickerCategories.replaceChildren();
+    emojiCategoryNames.forEach((category) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'emoji-category' + (category === emojiPickerCategory ? ' is-selected' : '');
+        button.textContent = category === 'All' ? 'All' : category;
+        button.setAttribute('role', 'tab');
+        button.setAttribute('aria-selected', String(category === emojiPickerCategory));
+        button.onclick = () => {
+            emojiPickerCategory = category;
+            emojiPickerLimit = 120;
+            renderEmojiPicker();
+        };
+        emojiPickerCategories.appendChild(button);
+    });
+}
+
+function renderEmojiPicker() {
+    if (!emojiCatalogue) return;
+    const query = emojiPickerSearch.value.trim().toLowerCase();
+    const filtered = emojiCatalogue.filter((item) => {
+        const matchesCategory = emojiPickerCategory === 'All' || item[2] === emojiPickerCategory;
+        const matchesSearch = !query || item[1].includes(query) || item[3].includes(query);
+        return matchesCategory && matchesSearch;
+    });
+    emojiPickerGrid.replaceChildren();
+    filtered.slice(0, emojiPickerLimit).forEach((item) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'emoji-catalogue-item';
+        button.textContent = item[0];
+        button.setAttribute('role', 'option');
+        button.setAttribute('aria-label', item[1]);
+        button.title = item[1];
+        button.onclick = () => {
+            const context = emojiPickerContext;
+            if (context?.mode === 'reaction') {
+                sendReaction(context.target, item[0]);
+            } else {
+                const start = msgInput.selectionStart ?? msgInput.value.length;
+                const end = msgInput.selectionEnd ?? start;
+                msgInput.setRangeText(item[0], start, end, 'end');
+                msgInput.focus();
+                msgInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            emojiPickerDialog.close();
+        };
+        emojiPickerGrid.appendChild(button);
+    });
+    emojiPickerMore.hidden = filtered.length <= emojiPickerLimit;
+    emojiPickerStatus.textContent = filtered.length
+        ? `${filtered.length.toLocaleString()} emoji available`
+        : 'No emoji found. Try another search.';
+    renderEmojiCategories();
+}
+
+async function openEmojiPicker(mode = 'message', target = null) {
+    emojiPickerContext = { mode, target };
+    emojiPickerCategory = 'All';
+    emojiPickerLimit = 120;
+    emojiPickerSearch.value = '';
+    emojiPickerGrid.replaceChildren();
+    emojiPickerStatus.textContent = 'Loading the emoji catalogue…';
+    renderEmojiCategories();
+    if (!emojiPickerDialog.open) emojiPickerDialog.showModal();
+    emojiPickerSearch.focus();
+    try {
+        await loadEmojiCatalogue();
+        renderEmojiPicker();
+    } catch {
+        emojiPickerStatus.textContent = 'The emoji catalogue could not be loaded. Please try again.';
+    }
+}
+
+emojiPickerSearch.addEventListener('input', () => {
+    emojiPickerCategory = 'All';
+    emojiPickerLimit = 120;
+    renderEmojiPicker();
+});
+emojiPickerMore.onclick = () => {
+    emojiPickerLimit += 120;
+    renderEmojiPicker();
+};
+
 const attachmentToggle = document.getElementById('attachment-toggle');
 const attachmentMenu = document.getElementById('attachment-menu');
 const emojiToggle = document.getElementById('emoji-toggle');
-const emojiBar = document.getElementById('emoji-bar');
 
 function closeAttachmentMenu(returnFocus = false) {
     attachmentMenu.hidden = true;
-    emojiBar.hidden = true;
-    emojiToggle.setAttribute('aria-expanded', 'false');
     attachmentToggle.setAttribute('aria-expanded', 'false');
     if (returnFocus) attachmentToggle.focus();
 }
@@ -694,8 +809,7 @@ attachmentToggle.onclick = () => {
     if (willOpen) attachmentMenu.querySelector('[role="menuitem"]')?.focus();
 };
 attachmentMenu.addEventListener('keydown', (event) => {
-    const items = [...attachmentMenu.querySelectorAll('[role="menuitem"]:not(:disabled)')]
-        .filter((item) => !item.closest('[hidden]'));
+    const items = [...attachmentMenu.querySelectorAll('[role="menuitem"]:not(:disabled)')];
     if (!items.length) return;
     const currentIndex = items.indexOf(document.activeElement);
     let nextIndex;
@@ -711,10 +825,8 @@ attachmentMenu.addEventListener('click', (event) => {
     const menuItem = event.target.closest('[role="menuitem"]');
     if (!menuItem) return;
     if (menuItem.id === 'emoji-toggle') {
-        const willOpen = emojiBar.hidden;
-        emojiBar.hidden = !willOpen;
-        emojiToggle.setAttribute('aria-expanded', String(willOpen));
-        if (willOpen) emojiBar.querySelector('button')?.focus();
+        closeAttachmentMenu();
+        openEmojiPicker('message');
         return;
     }
     closeAttachmentMenu();
