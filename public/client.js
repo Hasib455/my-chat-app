@@ -1,15 +1,28 @@
 const socket = io();
 
 // A page-close beacon lets the server end the room immediately even when Safari freezes the tab before Socket.IO's heartbeat expires.
-window.addEventListener('pagehide', () => {
-    if (!socket.connected || !navigator.sendBeacon) return;
+function notifySessionClosing() {
+    if (!socket.id || !navigator.sendBeacon) return;
     try {
         const payload = new Blob([JSON.stringify({ socketId: socket.id })], { type: 'application/json' });
-        navigator.sendBeacon('/api/session-close', payload);
+        const queued = navigator.sendBeacon('/api/session-close', payload);
+        // Safari occasionally reports a queued beacon without delivering it during tab teardown.
+        // A keepalive fetch is a fallback only; the server-side close is idempotent.
+        if (!queued) {
+            fetch('/api/session-close', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ socketId: socket.id }),
+                credentials: 'same-origin',
+                keepalive: true
+            }).catch(() => {});
+        }
     } catch (error) {
-        console.warn('Could not send session-close beacon:', error.message);
+        console.warn('Could not send session-close signal:', error.message);
     }
-});
+}
+window.addEventListener('pagehide', notifySessionClosing);
+window.addEventListener('beforeunload', notifySessionClosing);
 
 // State management
 let localStream;
