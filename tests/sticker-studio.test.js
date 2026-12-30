@@ -26,8 +26,8 @@ test('mobile composer groups media actions under one accessible attachment menu'
     const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
     assert.match(html, /id="attachment-toggle"[^>]*aria-haspopup="menu"/);
     assert.match(html, /id="attachment-menu"[^>]*role="menu"/);
-    assert.match(html, /style\.css\?v=promptly-wallpaper-actions-2/);
-    assert.match(html, /client\.js\?v=promptly-wallpaper-actions-2/);
+    assert.match(html, /style\.css\?v=promptly-mobile-read-receipts-1/);
+    assert.match(html, /client\.js\?v=promptly-mobile-read-receipts-1/);
     for (const id of ['image-btn', 'gif-btn', 'record-btn', 'sticker-btn']) {
         assert.match(html, new RegExp('id="' + id + '"'));
     }
