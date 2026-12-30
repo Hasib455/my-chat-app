@@ -29,5 +29,5 @@ test('main page advertises standalone mobile web app support', () => {
     assert.match(html, /name="mobile-web-app-capable" content="yes"/);
     assert.ok(html.includes('name="theme-color" content="#090a0d"'));
     assert.ok(html.includes('rel="apple-touch-icon" href="/favicon.png"'));
-    assert.ok(html.includes('style.css?v=promptly-atelier-2'));
+    assert.ok(html.includes('style.css?v=promptly-sticker-studio-1'));
 });

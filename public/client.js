@@ -1084,7 +1084,7 @@ document.querySelectorAll('[data-palette-choice]').forEach((button) => {
 document.querySelectorAll('[data-close-dialog]').forEach((button) => {
     button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog)?.close());
 });
-[appearanceDialog, document.getElementById('gif-dialog')].forEach((dialog) => {
+[appearanceDialog, document.getElementById('gif-dialog'), document.getElementById('sticker-dialog')].forEach((dialog) => {
     dialog.addEventListener('click', (event) => {
         if (event.target === dialog) dialog.close();
     });
@@ -1206,6 +1206,184 @@ gifSearchForm.onsubmit = async (event) => {
     } catch (error) {
         if (error.name !== 'AbortError') gifStatus.textContent = error.message || 'GIF search failed. Try again.';
     }
+};
+
+/**
+ * 9. LOCAL STICKER STUDIO
+ * Stickers are drawn on-device and sent through the existing safe image-message path.
+ * No generated image is uploaded until the user explicitly taps Send sticker.
+ */
+const stickerDialog = document.getElementById('sticker-dialog');
+const stickerCanvas = document.getElementById('sticker-canvas');
+const stickerPreview = document.getElementById('sticker-preview');
+const stickerPlaceholder = document.getElementById('sticker-preview-placeholder');
+const stickerCaption = document.getElementById('sticker-caption');
+const stickerStatus = document.getElementById('sticker-status');
+const stickerSendButton = document.getElementById('sticker-send');
+let selectedStickerEmoji = '🥹';
+let selectedStickerStyle = 'atelier';
+let stickerDataUrl = '';
+
+const stickerStyles = {
+    atelier: { dark: '#282116', light: '#d7bd86', text: '#fff5df', accent: '#f4dfb2' },
+    rose: { dark: '#3b2035', light: '#e99cbd', text: '#fff0f6', accent: '#ffd7e8' },
+    midnight: { dark: '#172344', light: '#91aaff', text: '#f2f5ff', accent: '#cbd8ff' },
+    forest: { dark: '#1b3022', light: '#a8d18c', text: '#f3f8e9', accent: '#d8efc5' }
+};
+
+function roundedStickerPath(context, x, y, width, height, radius) {
+    context.beginPath();
+    context.moveTo(x + radius, y);
+    context.lineTo(x + width - radius, y);
+    context.quadraticCurveTo(x + width, y, x + width, y + radius);
+    context.lineTo(x + width, y + height - radius);
+    context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    context.lineTo(x + radius, y + height);
+    context.quadraticCurveTo(x, y + height, x, y + height - radius);
+    context.lineTo(x, y + radius);
+    context.quadraticCurveTo(x, y, x + radius, y);
+    context.closePath();
+}
+
+function drawStickerCaption(context, value, colors) {
+    const caption = String(value || '').trim();
+    if (!caption) return;
+    context.save();
+    context.fillStyle = colors.text;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.font = '700 32px "DM Sans", sans-serif';
+    const words = caption.split(/\s+/);
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+        const candidate = line ? line + ' ' + word : word;
+        if (line && context.measureText(candidate).width > 390) {
+            lines.push(line);
+            line = word;
+        } else {
+            line = candidate;
+        }
+    }
+    if (line) lines.push(line);
+    if (lines.length > 2) {
+        lines[1] = lines.slice(1).join(' ');
+        while (context.measureText(lines[1] + '…').width > 390 && lines[1].length > 1) {
+            lines[1] = lines[1].slice(0, -1);
+        }
+        lines[1] = lines[1].trimEnd() + '…';
+        lines.length = 2;
+    }
+    const startY = lines.length === 1 ? 410 : 388;
+    lines.forEach((text, index) => context.fillText(text, 256, startY + index * 42, 390));
+    context.restore();
+}
+
+function renderStickerPreview() {
+    const context = stickerCanvas.getContext('2d');
+    if (!context) {
+        stickerStatus.textContent = 'Sticker drawing is not supported in this browser.';
+        return;
+    }
+    const colors = stickerStyles[selectedStickerStyle] || stickerStyles.atelier;
+    context.clearRect(0, 0, stickerCanvas.width, stickerCanvas.height);
+    context.save();
+    context.shadowColor = 'rgba(0,0,0,.28)';
+    context.shadowBlur = 22;
+    context.shadowOffsetY = 12;
+    roundedStickerPath(context, 28, 28, 456, 456, 84);
+    const gradient = context.createLinearGradient(36, 36, 476, 476);
+    gradient.addColorStop(0, colors.dark);
+    gradient.addColorStop(1, colors.light);
+    context.fillStyle = gradient;
+    context.fill();
+    context.restore();
+
+    context.save();
+    roundedStickerPath(context, 28, 28, 456, 456, 84);
+    context.clip();
+    context.strokeStyle = colors.accent;
+    context.globalAlpha = .55;
+    context.lineWidth = 3;
+    context.stroke();
+    context.fillStyle = colors.accent;
+    context.globalAlpha = .28;
+    [[94,112,8],[420,106,7],[82,390,6],[432,390,9],[384,70,4],[126,438,5]].forEach(([x,y,r]) => {
+        context.beginPath();
+        context.arc(x, y, r, 0, Math.PI * 2);
+        context.fill();
+    });
+    context.globalAlpha = 1;
+    context.fillStyle = colors.text;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.font = '220px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    context.fillText(selectedStickerEmoji, 256, 222);
+    drawStickerCaption(context, stickerCaption.value, colors);
+    context.restore();
+
+    try {
+        stickerDataUrl = stickerCanvas.toDataURL('image/png');
+        stickerPreview.src = stickerDataUrl;
+        stickerPreview.hidden = false;
+        stickerPlaceholder.hidden = true;
+        stickerSendButton.disabled = false;
+        stickerStatus.textContent = 'Ready to send · created privately on this device.';
+    } catch {
+        stickerDataUrl = '';
+        stickerSendButton.disabled = true;
+        stickerStatus.textContent = 'Could not create that sticker. Try again.';
+    }
+}
+
+function invalidateStickerPreview() {
+    stickerDataUrl = '';
+    stickerSendButton.disabled = true;
+    stickerPreview.hidden = true;
+    stickerPlaceholder.hidden = false;
+    stickerStatus.textContent = 'Your changes are ready. Create a new preview.';
+}
+
+document.getElementById('sticker-btn').onclick = () => {
+    if (!stickerDialog.open) stickerDialog.showModal();
+};
+document.querySelectorAll('[data-sticker-emoji]').forEach((button) => {
+    button.addEventListener('click', () => {
+        selectedStickerEmoji = button.dataset.stickerEmoji;
+        document.querySelectorAll('[data-sticker-emoji]').forEach((choice) => {
+            choice.setAttribute('aria-pressed', String(choice === button));
+        });
+        invalidateStickerPreview();
+    });
+});
+document.querySelectorAll('[data-sticker-style]').forEach((button) => {
+    button.addEventListener('click', () => {
+        selectedStickerStyle = button.dataset.stickerStyle;
+        document.querySelectorAll('[data-sticker-style]').forEach((choice) => {
+            choice.setAttribute('aria-pressed', String(choice === button));
+        });
+        invalidateStickerPreview();
+    });
+});
+stickerCaption.addEventListener('input', invalidateStickerPreview);
+document.getElementById('sticker-create').onclick = renderStickerPreview;
+stickerSendButton.onclick = () => {
+    if (!stickerDataUrl || imageUploadInFlight) return;
+    const waitMs = 2000 - (Date.now() - lastImageUploadAt);
+    if (waitMs > 0) {
+        stickerStatus.textContent = `Please wait ${Math.ceil(waitMs / 1000)} second(s) before sending another image.`;
+        return;
+    }
+    if (!socket.connected) {
+        stickerStatus.textContent = 'Reconnecting… wait until your chat is connected before sending.';
+        return;
+    }
+    imageUploadInFlight = true;
+    lastImageUploadAt = Date.now();
+    socket.emit('send-message', { type: 'image', text: stickerDataUrl });
+    imageUploadInFlight = false;
+    stickerDialog.close();
+    stickerDataUrl = '';
 };
 
 window.onload = () => {

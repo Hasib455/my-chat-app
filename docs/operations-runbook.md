@@ -43,9 +43,10 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 6. Test call decline, no answer, simultaneous requests, denied camera/microphone permission, a permission prompt left unanswered, and disconnect during setup. Each case should restore the Video button and release any acquired media tracks.
 7. Repeat the call test across different networks. Promptly uses public STUN servers by default and supports optional short-lived TURN REST credentials. Until a TURN relay is provisioned and configured, some restrictive NATs/firewalls may still prevent calls even when signaling is correct.
 8. Test typing indicators and message reactions in both directions.
-9. Test the AI mention, room cooldown, usage cap, and private unlock.
-10. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
-11. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
+9. Open Sticker Studio, create a preview, edit the caption/style, send the sticker, and confirm the generated PNG appears for both participants. Verify that opening or previewing a sticker does not send anything until the user taps Send sticker.
+10. Test the AI mention, room cooldown, usage cap, and private unlock.
+11. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
+12. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
 
 ## Launch-readiness items
 
