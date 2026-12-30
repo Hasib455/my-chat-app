@@ -650,7 +650,7 @@ html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glo
 body.has-wallpaper {
     background-color:#090b10;
     background-image:linear-gradient(135deg,rgba(5,8,13,.10),rgba(5,8,13,.16)),var(--user-wallpaper);
-    background-size:contain;background-position:center;background-repeat:no-repeat;background-attachment:fixed;
+    background-size:100% 100%,contain;background-position:center,center;background-repeat:no-repeat,no-repeat;background-attachment:fixed,fixed;
 }
 body.has-wallpaper[data-theme="light"] {
     background-color:#e9edf3;
@@ -977,7 +977,7 @@ body.has-wallpaper[data-theme="light"] {
 #image-viewer-content {
     display: block;
     max-width: 100%;
-    max-height: calc(100dvh - 92px);
+    max-height: calc(100dvh - 160px);
     width: auto;
     height: auto;
     object-fit: contain;
