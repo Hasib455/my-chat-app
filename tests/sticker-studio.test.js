@@ -35,11 +35,12 @@ test('mobile composer groups media actions under one accessible attachment menu'
     assert.match(css, /#send-btn svg/);
     assert.match(css, /#send-btn\s*\{[^}]*height:\s*42px/s);
     assert.match(client, /ArrowDown/);
-    assert.match(html, /id="emoji-toggle"[^>]*aria-controls="emoji-bar"/);
-    assert.match(html, /id="emoji-bar"[^>]*role="group"[^>]*hidden/);
+    assert.match(html, /id="emoji-toggle"[^>]*role="menuitem"/);
+    assert.match(html, /id="emoji-picker-dialog"/);
+    assert.match(html, /id="emoji-picker-search"/);
     assert.match(client, /menuItem\.id === 'emoji-toggle'/);
-    assert.match(client, /emojiBar\.querySelector\('button'\)\?\.focus\(\)/);
-    assert.match(css, /#emoji-bar\[hidden\]\s*\{\s*display:\s*none\s*!important/s);
+    assert.match(client, /openEmojiPicker\('message'\)/);
+    assert.match(client, /fetch\('\/emoji-data\.json'/);
     assert.match(client, /ArrowUp/);
     assert.match(client, /event\.key === 'Escape' && !attachmentMenu\.hidden/);
     assert.match(client, /if \(willOpen\) attachmentMenu\.querySelector/);
