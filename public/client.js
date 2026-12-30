@@ -406,7 +406,7 @@ function addMessage(data) {
     const reactionTrigger = document.createElement('button');
     reactionTrigger.type = 'button';
     reactionTrigger.className = 'reaction-trigger';
-    reactionTrigger.textContent = '☺+';
+    reactionTrigger.textContent = '🙂+';
     reactionTrigger.setAttribute('aria-label', 'Add a reaction to this message');
     reactionTrigger.title = 'Add reaction';
     reactionTrigger.onclick = (clickEvent) => showReactionMenu(clickEvent, msgDiv);
