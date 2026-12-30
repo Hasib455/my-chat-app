@@ -1420,3 +1420,101 @@ html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glo
 @media (max-width:759px) {
     #header-actions #layout-toggle { display: none; }
 }
+
+
+/* Immersive desktop canvas: a true 16:9 stage, with messages closer to the edges. */
+@media (min-width: 760px) {
+    #chat-container:not(.is-phone-layout) {
+        width: min(calc(100% - 48px), 1440px, calc((100dvh - 48px) * 1.7777778));
+        height: min(810px, calc(100dvh - 48px), calc((100vw - 48px) * .5625));
+        aspect-ratio: 16 / 9;
+    }
+    #messages {
+        padding: 22px 18px 30px;
+        gap: 12px;
+    }
+    .msg {
+        max-width: min(78%, 680px);
+    }
+}
+#partner-name { flex: 1 1 auto; }
+#header-tools { position: relative; flex: 0 0 auto; }
+#header-tools > summary {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    color: var(--text);
+    background: var(--panel-soft);
+    cursor: pointer;
+    list-style: none;
+}
+#header-tools > summary::-webkit-details-marker { display: none; }
+#header-tools > summary svg { width: 21px; height: 21px; fill: currentColor; }
+#header-tools[open] > summary { border-color: var(--accent); background: var(--panel-hover); }
+.header-tools-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 1200;
+    display: none;
+    min-width: 190px;
+    padding: 7px;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--panel);
+    box-shadow: 0 18px 48px rgba(0,0,0,.32);
+    backdrop-filter: blur(24px) saturate(145%);
+}
+#header-tools[open] .header-tools-menu { display: flex; }
+#header-tools .header-tools-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 11px;
+    width: 100%;
+    min-width: 0;
+    min-height: 43px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 10px;
+    color: var(--text);
+    background: transparent;
+    font: 600 .82rem 'DM Sans',sans-serif;
+    text-align: left;
+    white-space: nowrap;
+}
+#header-tools .header-tools-menu button:hover { background: var(--panel-hover); }
+#header-tools .header-tools-menu button svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+#header-tools #call-btn { min-width: 0; width: 100%; }
+#header-tools #report-btn { color: #e6aaa3; }
+#header-actions #leave-btn { flex: 0 0 42px; }
+@media (max-width: 600px) {
+    #chat-header { gap: 7px; }
+    #header-actions { gap: 6px; }
+    #header-tools > summary { width: 38px; height: 38px; }
+    #header-actions #layout-toggle { display: none; }
+    #header-actions #leave-btn { width: 40px; min-width: 40px; height: 40px; }
+}
+/* Image messages should frame the media itself, not a large empty bubble. */
+.msg:has(.message-image-open) {
+    padding: 3px 3px 5px;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+.msg:has(.message-image-open) .message-image-open { border-radius: 10px; }
+.msg:has(.message-image-open) .message-image-thumb { border-radius: 9px; }
