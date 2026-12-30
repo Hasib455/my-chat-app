@@ -13,7 +13,7 @@ Do not put the key in frontend code, a public repository, screenshots or chat me
 
 ## Quotas and availability
 
-GIPHY beta keys have a limited request quota (currently documented as 100 API calls per hour). The picker also has a per-IP server-side rate limit. Public-scale use may require GIPHY to approve production access; check the current [GIPHY API terms and dashboard](https://developers.giphy.com/docs/api/) before launch. The GIF feature is optional: if no key is configured or the provider is unavailable, normal chat continues to work.
+GIPHY beta keys have a limited request quota (currently documented as 100 API calls per hour). Promptly adds a bounded five-minute cache (up to 100 search terms) and a shared per-process budget of 70 upstream searches per hour, leaving headroom below the beta quota. When the budget is exhausted, the API responds with HTTP 429 and a `Retry-After` header; cached searches continue to work. The picker also has a per-IP server-side rate limit. The budget is held in memory and resets when the service restarts; it is intended for the current single-instance deployment, not as a distributed quota manager. Public-scale use may require GIPHY to approve production access; check the current [GIPHY API terms and dashboard](https://developers.giphy.com/docs/api/) before launch. The GIF feature is optional: if no key is configured or the provider is unavailable, normal chat continues to work.
 
 ## Privacy and safety
 
