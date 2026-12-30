@@ -216,8 +216,8 @@ test('attachment menu uses consistent scalable SVG icons instead of the photo re
 
 test('socket server detects abruptly closed mobile clients promptly', () => {
     const server = read('server.js');
-    assert.match(server, /pingInterval:\s*2000/);
-    assert.match(server, /pingTimeout:\s*2000/);
+    assert.match(server, /pingInterval:\s*5000/);
+    assert.match(server, /pingTimeout:\s*5000/);
     assert.match(server, /activeSocket\.disconnect\(true\)/);
 });
 
@@ -238,6 +238,7 @@ test('Safari close sends beacon and keepalive request, with a shorter heartbeat 
     const server = read('server.js');
     assert.match(client, /navigator\.sendBeacon\('\/api\/session-close'/);
     assert.match(client, /keepalive:\s*true/);
-    assert.match(server, /pingInterval:\s*2000/);
-    assert.match(server, /pingTimeout:\s*2000/);
+    assert.match(client, /io\(\{\s*closeOnBeforeunload:\s*true\s*\}\)/);
+    assert.match(server, /pingInterval:\s*5000/);
+    assert.match(server, /pingTimeout:\s*5000/);
 });
