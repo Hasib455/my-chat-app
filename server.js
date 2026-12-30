@@ -152,8 +152,8 @@ const io = new Server(server, {
     maxHttpBufferSize: 1e7,
     // Faster dead-peer detection is the fallback when a mobile browser is killed
     // before its pagehide beacon can reach the server.
-    pingInterval: 2000,
-    pingTimeout: 2000
+    pingInterval: 5000,
+    pingTimeout: 5000
 });
 
 // Safari can freeze a closing tab before its WebSocket close frame reaches the server.
