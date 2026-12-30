@@ -17,6 +17,7 @@ const { normalizeAiResponse } = require('./lib/ai-response');
 const { isSafeGiphyMediaUrl } = require('./lib/gif-validation');
 const { TtlCache } = require('./lib/ttl-cache');
 const { RollingWindowBudget } = require('./lib/rolling-window-budget');
+const ALLOWED_REACTION_EMOJIS = new Set(require('./public/emoji-data.json').map(([emoji]) => emoji));
 const { GoogleGenAI } = require("@google/genai");
 
 const { createOptionalAiClient } = require('./lib/optional-ai-client');
@@ -641,9 +642,9 @@ ${userQuery}`;
     socket.on('send-reaction', (data) => {
         const roomId = rooms[socket.id];
         if (!allowRateLimitedEvent(socket.data, 'lastReactionAt', 120)) return;
-        const allowedEmojis = new Set(['❤️', '🔥', '😂', '👍', '✨', '😮']);
         if (!roomId || !data || typeof data.messageId !== 'string' ||
-            data.messageId.length > 100 || !allowedEmojis.has(data.emoji)) return;
+            data.messageId.length > 100 || typeof data.emoji !== 'string' ||
+            !ALLOWED_REACTION_EMOJIS.has(data.emoji)) return;
 
         socket.to(roomId).emit('receive-reaction', {
             messageId: data.messageId,
