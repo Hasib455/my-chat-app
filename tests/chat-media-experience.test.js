@@ -81,8 +81,8 @@ test('wallpapers show through the chat shell and message glass colours persist l
     assert.match(client, /localStorage\.setItem\('Promptly-bubble-color'/);
     assert.match(client, /localStorage\.getItem\('Promptly-wallpaper'/);
     assert.match(client, /2560 \/ image\.width/);
-    assert.match(client, /'image\/webp', 0\.9/);
-    assert.match(client, /dataUrl\.length > 3_600_000/);
+    assert.match(client, /'image\/webp', 0\.88/);
+    assert.match(client, /dataUrl\.length > 1_800_000/);
     assert.match(html, /data-bubble-color="#e0a45f"/);
     assert.match(html, /data-bubble-color="#5eafc4"/);
 });
