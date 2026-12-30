@@ -647,15 +647,7 @@ html, body {
 }
 html,body { background-color:var(--page); }
 html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glow),transparent 40%),radial-gradient(ellipse at 85% 90%,rgba(74,114,117,.09),transparent 40%); }
-body.has-wallpaper {
-    background-color:#090b10;
-    background-image:linear-gradient(135deg,rgba(5,8,13,.10),rgba(5,8,13,.16)),var(--user-wallpaper);
-    background-size:100% 100%,contain;background-position:center,center;background-repeat:no-repeat,no-repeat;background-attachment:fixed,fixed;
-}
-body.has-wallpaper[data-theme="light"] {
-    background-color:#e9edf3;
-    background-image:linear-gradient(135deg,rgba(245,245,245,.06),rgba(245,245,245,.10)),var(--user-wallpaper);
-}
+
 #theme-toggle {
     display:grid;place-items:center;font-size:1.15rem;
     border-color:rgba(215,189,134,.25);color:var(--accent);
@@ -1195,7 +1187,7 @@ body.has-wallpaper[data-theme="light"] {
 #chat-container.has-wallpaper #connection-banner { background: rgba(10,14,20,.2); }
 .msg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: pan-y; }
 .message-actions-trigger {
-    position: absolute; right: -9px; bottom: -10px; z-index: 4;
+    position: absolute; right: 7px; top: 7px; z-index: 4;
     width: 30px; height: 30px; display: grid; place-items: center;
     padding: 0; border: 1px solid var(--line); border-radius: 50%;
     color: var(--accent); background: var(--panel);
