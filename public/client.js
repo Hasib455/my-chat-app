@@ -593,9 +593,13 @@ rtcSignalQueue.onError = (error) => {
 
 const attachmentToggle = document.getElementById('attachment-toggle');
 const attachmentMenu = document.getElementById('attachment-menu');
+const emojiToggle = document.getElementById('emoji-toggle');
+const emojiBar = document.getElementById('emoji-bar');
 
 function closeAttachmentMenu(returnFocus = false) {
     attachmentMenu.hidden = true;
+    emojiBar.hidden = true;
+    emojiToggle.setAttribute('aria-expanded', 'false');
     attachmentToggle.setAttribute('aria-expanded', 'false');
     if (returnFocus) attachmentToggle.focus();
 }
@@ -607,7 +611,8 @@ attachmentToggle.onclick = () => {
     if (willOpen) attachmentMenu.querySelector('[role="menuitem"]')?.focus();
 };
 attachmentMenu.addEventListener('keydown', (event) => {
-    const items = [...attachmentMenu.querySelectorAll('[role="menuitem]:not(:disabled)')];
+    const items = [...attachmentMenu.querySelectorAll('[role="menuitem"]:not(:disabled)')]
+        .filter((item) => !item.closest('[hidden]'));
     if (!items.length) return;
     const currentIndex = items.indexOf(document.activeElement);
     let nextIndex;
@@ -620,7 +625,16 @@ attachmentMenu.addEventListener('keydown', (event) => {
     items[nextIndex].focus();
 });
 attachmentMenu.addEventListener('click', (event) => {
-    if (event.target.closest('[role="menuitem"]')) closeAttachmentMenu();
+    const menuItem = event.target.closest('[role="menuitem"]');
+    if (!menuItem) return;
+    if (menuItem.id === 'emoji-toggle') {
+        const willOpen = emojiBar.hidden;
+        emojiBar.hidden = !willOpen;
+        emojiToggle.setAttribute('aria-expanded', String(willOpen));
+        if (willOpen) emojiBar.querySelector('button')?.focus();
+        return;
+    }
+    closeAttachmentMenu();
 });
 document.addEventListener('pointerdown', (event) => {
     if (!attachmentMenu.hidden && !attachmentMenu.contains(event.target) && event.target !== attachmentToggle) {
