@@ -139,6 +139,7 @@ let rooms = {};
 let users = {};
 const roomHistory = new Map();
 const roomImages = new Map();
+const roomMessageOwners = new Map();
 const roomAiUsage = new Map();
 const roomReportInFlight = new Set();
 const callRegistry = new CallRegistry(30_000);
@@ -369,6 +370,7 @@ io.on('connection', (socket) => {
             rooms[partner.id] = roomId;
             roomHistory.set(roomId, []);
             roomImages.set(roomId, []);
+            roomMessageOwners.set(roomId, new Map());
             roomAiUsage.set(roomId, { count: 0, inFlight: false, bypassEnabled: false });
 
             // NEW FUNCTION: Calculate shared interests to mention them in chat
@@ -445,6 +447,12 @@ io.on('connection', (socket) => {
             }
             : null;
         const message = { id: randomUUID(), type: messageType, text: data.text, ...(replyTo ? { replyTo } : {}) };
+        if (messageType === 'text') {
+            const owners = roomMessageOwners.get(roomId) || new Map();
+            owners.set(message.id, socket.id);
+            while (owners.size > 200) owners.delete(owners.keys().next().value);
+            roomMessageOwners.set(roomId, owners);
+        }
         socket.emit('receive-message', { ...message, sender: 'Me' });
         socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
 
@@ -636,6 +644,7 @@ ${userQuery}`;
             roomHistory.delete(roomId);
             roomImages.delete(roomId);
             roomAiUsage.delete(roomId);
+            roomMessageOwners.delete(roomId);
             roomReportInFlight.delete(roomId);
             console.log(`Moderation report ${result.rows[0].id} submitted.`);
         } catch (error) {
@@ -643,6 +652,18 @@ ${userQuery}`;
             console.error('Report submission failed:', error.message);
             reply({ ok: false, message: 'We could not submit your report. Your chat is still open; please try again.' });
         }
+    });
+
+    /**
+     * Read receipts: only the sender of a known room message can receive its seen state.
+     */
+    socket.on('message-seen', (data) => {
+        const roomId = rooms[socket.id];
+        const messageId = typeof data?.messageId === 'string' ? data.messageId : '';
+        if (!roomId || !messageId || messageId.length > 100 ||
+            !allowRateLimitedEvent(socket.data, 'lastMessageSeenAt', 80)) return;
+        const ownerId = roomMessageOwners.get(roomId)?.get(messageId);
+        if (ownerId && ownerId !== socket.id) io.to(ownerId).emit('message-seen', { messageId });
     });
 
     /**
@@ -745,6 +766,30 @@ ${userQuery}`;
     });
 
     /**
+     * Explicit room exit. Notify the other device before clearing both room mappings.
+     */
+    socket.on('leave-chat', (acknowledge) => {
+        const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
+        const roomId = rooms[socket.id];
+        if (!roomId) return reply({ ok: true });
+        socket.to(roomId).emit('partner-left');
+        const clients = io.sockets.adapter.rooms.get(roomId);
+        if (clients) {
+            for (const clientId of [...clients]) {
+                delete rooms[clientId];
+                io.sockets.sockets.get(clientId)?.leave(roomId);
+            }
+        }
+        callRegistry.clearRoom(roomId);
+        roomHistory.delete(roomId);
+        roomImages.delete(roomId);
+        roomAiUsage.delete(roomId);
+        roomMessageOwners.delete(roomId);
+        socket.leave(roomId);
+        reply({ ok: true });
+    });
+
+    /**
      * FEATURE: Cleanup on Disconnect
      */
     socket.on('disconnect', () => {
@@ -767,6 +812,7 @@ ${userQuery}`;
         if (roomId) roomHistory.delete(roomId);
         if (roomId) roomImages.delete(roomId);
         if (roomId) roomAiUsage.delete(roomId);
+            roomMessageOwners.delete(roomId);
 
         // Remove from waiting queue if they were still looking for a partner
         waitingUsers = waitingUsers.filter(u => u.id !== socket.id);
