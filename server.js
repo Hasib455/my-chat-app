@@ -12,6 +12,7 @@ const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImag
 const { allowRateLimitedEvent, allowRateLimitedBurst } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
 const { leaveRoomParticipants } = require('./lib/room-cleanup');
+const { buildVerifiedReply } = require('./lib/reply-validation');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { normalizeAiResponse } = require('./lib/ai-response');
@@ -496,19 +497,7 @@ io.on('connection', (socket) => {
         } else if (data.text.length > 4000) {
             return;
         }
-        const replyCandidate = data.replyTo;
-        const messageDetails = roomMessageDetails.get(roomId) || new Map();
-        const referencedMessage = replyCandidate && typeof replyCandidate === 'object' &&
-            typeof replyCandidate.id === 'string'
-            ? messageDetails.get(replyCandidate.id)
-            : null;
-        // Never trust quoted sender/text supplied by the browser. Rebuild the
-        // preview from a real message previously recorded in this room.
-        const replyTo = referencedMessage ? {
-            id: replyCandidate.id,
-            sender: referencedMessage.sender,
-            text: referencedMessage.text.slice(0, 180)
-        } : null;
+        const replyTo = buildVerifiedReply(data.replyTo, roomMessageDetails.get(roomId));
         const message = { id: randomUUID(), type: messageType, text: data.text, ...(replyTo ? { replyTo } : {}) };
         if (messageType === 'text') {
             const owners = roomMessageOwners.get(roomId) || new Map();
