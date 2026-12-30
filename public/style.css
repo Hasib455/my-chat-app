@@ -1204,3 +1204,12 @@ body.has-wallpaper #messages { background: transparent; }
         transition: none !important;
     }
 }
+
+.bubble-colour-grid .bubble-default-swatch {
+    display: grid;
+    place-items: center;
+    color: var(--text);
+    background: linear-gradient(135deg,var(--bubble-me),var(--panel-soft));
+    font-size: .82rem;
+    font-weight: 800;
+}
