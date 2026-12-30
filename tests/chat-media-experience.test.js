@@ -16,7 +16,7 @@ test('local emoji catalogue includes thousands of emoji and skin-tone variants',
     assert.ok(catalogue.some((item) => item[2] === 'Food & Drink'));
 });
 
-test('message actions appear on long-press and provide reply, react and copy without a permanent emoji button', () => {
+test('message actions open by click or long-press and provide reply, react and copy', () => {
     const client = read('public/client.js');
     const html = read('public/index.html');
     const server = read('server.js');
@@ -29,7 +29,7 @@ test('message actions appear on long-press and provide reply, react and copy wit
     assert.match(client, /message-reply-quote/);
     assert.match(client, /addAction\('React'/);
     assert.match(client, /addAction\('Copy'/);
-    assert.match(client, /showMessageActionMenu\(pointerEvent, msgDiv\)/);
+    assert.match(client, /showMessageActionMenu\(\{/);
     assert.match(client, /className = 'message-actions-trigger'/);
     assert.match(client, /actionTrigger\.onclick = \(clickEvent\) => showMessageActionMenu/);
     assert.match(client, /addEventListener\('touchstart'/);
