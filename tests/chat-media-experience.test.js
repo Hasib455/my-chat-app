@@ -176,7 +176,8 @@ test('header actions stay above chat content, animate smoothly and import copied
     assert.match(client, /sendImageFile\(file\)/);
     assert.match(css, /#chat-header\s*\{[^}]*z-index:\s*20/s);
     assert.match(html, /id="header-tools-toggle"/);
-    assert.match(js, /headerToolsMenu\.showPopover\(\)/);\n    assert.match(js, /headerToolsMenu\.hidePopover\(\)/);
+    assert.match(js, /headerToolsMenu\.showPopover\(\)/);
+    assert.match(js, /headerToolsMenu\.hidePopover\(\)/);
     assert.match(css, /blur\(36px\) saturate\(165%\)/);
     assert.match(css, /transition:opacity \.18s ease,transform \.22s/);
     assert.match(html, /client\.js\?v=promptly-header-popover-accent-1/);
