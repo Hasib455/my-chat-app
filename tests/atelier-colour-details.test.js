@@ -21,7 +21,7 @@ test('personal studio exposes curated palettes and keeps custom wallpapers local
     assert.match(client, /indexedDB\.open\('PromptlyLocalMedia', 1\)/);
     assert.match(client, /localStorage\.setItem\('Promptly-palette'/);
     assert.match(css, /#chat-container\.has-wallpaper/);
-    assert.match(html, /style\.css\?v=promptly-safe-image-import-3/);
+    assert.match(html, /style\.css\?v=promptly-header-popover-accent-1/);
 });
 
 test('GIF picker and appearance controls are present in the main document', () => {
