@@ -148,8 +148,12 @@ const server = http.createServer(app);
  * Initialize Socket.io with a 10MB buffer. 
  * This is CRITICAL for the image-sharing feature to work without disconnecting.
  */
-const io = new Server(server, { 
-    maxHttpBufferSize: 1e7 
+const io = new Server(server, {
+    maxHttpBufferSize: 1e7,
+    // Faster dead-peer detection is the fallback when a mobile browser is killed
+    // before its pagehide beacon can reach the server.
+    pingInterval: 5000,
+    pingTimeout: 5000
 });
 
 // Safari can freeze a closing tab before its WebSocket close frame reaches the server.
