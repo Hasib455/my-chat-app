@@ -16,12 +16,17 @@ test('image URL import only permits HTTPS URLs from approved image hosts', () =>
 });
 
 test('image import verifies file signatures for every supported image format', async () => {
-    const fixtures = [
-        ['image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
-        ['image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0xd9])],
-        ['image/gif', Buffer.from('GIF89a')],
-        ['image/webp', Buffer.from('RIFF0000WEBP')]
-    ];
+    const png = Buffer.alloc(24);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+    png.writeUInt32BE(13, 8); png.write('IHDR', 12, 'ascii');
+    png.writeUInt32BE(1, 16); png.writeUInt32BE(1, 20);
+    const jpeg = Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x00,0x01,0x00,0x01,0x03,0x01,0x11,0x00,0x02,0x11,0x00,0x03,0x11,0x00,0xff,0xd9]);
+    const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.from([1,0,1,0])]);
+    const webp = Buffer.alloc(30);
+    webp.write('RIFF',0); webp.writeUInt32LE(22,4); webp.write('WEBP',8);
+    webp.write('VP8X',12); webp.writeUInt32LE(10,16);
+    webp.writeUIntLE(0,24,3); webp.writeUIntLE(0,27,3);
+    const fixtures = [['image/png',png],['image/jpeg',jpeg],['image/gif',gif],['image/webp',webp]];
     for (const [contentType, payload] of fixtures) {
         const extension = contentType.split('/')[1];
         const fetchImpl = async () => new Response(payload, {
@@ -32,6 +37,19 @@ test('image import verifies file signatures for every supported image format', a
         assert.equal(result.contentType, contentType);
         assert.deepEqual(result.body, payload);
     }
+});
+
+test('image import rejects excessive pixel dimensions even when compressed bytes are small', async () => {
+    const png = Buffer.alloc(24);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+    png.writeUInt32BE(13, 8); png.write('IHDR', 12, 'ascii');
+    png.writeUInt32BE(8000, 16); png.writeUInt32BE(8000, 20);
+    await assert.rejects(
+        fetchAllowedImageImport('https://preview.redd.it/large.png', async () => new Response(png, {
+            headers: { 'content-type': 'image/png' }
+        })),
+        (error) => error.code === 'UNSUPPORTED_IMAGE'
+    );
 });
 
 test('image import rejects bytes that do not match the declared image MIME type', async () => {
