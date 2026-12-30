@@ -14,8 +14,18 @@ test('GIF messages accept only HTTPS GIPHY media URLs', () => {
     assert.equal(isSafeGiphyMediaUrl('x'.repeat(2049)), false);
 });
 
-test('chat renderer accepts GIPHY media hosts rather than legacy Tenor-only hosts', () => {
-    const clientSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/client.js'), 'utf8');
-    assert.ok(clientSource.includes('/^media\\\\d*\\\\.giphy\\\\.com$/i.test'));
-    assert.doesNotMatch(clientSource, /media\\.tenor\\.com/);
+test('browser GIF validator accepts GIPHY media hosts and rejects unsafe URLs', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const vm = require('node:vm');
+    const clientSource = fs.readFileSync(path.join(__dirname, '../public/client.js'), 'utf8');
+    const helper = clientSource.match(/function isSafeGiphyMediaUrl\(value\) \{[\s\S]*?\n\}/);
+    assert.ok(helper, 'browser GIF validator must exist');
+    const validate = vm.runInNewContext(helper[0] + '; isSafeGiphyMediaUrl', { URL });
+    assert.equal(validate('https://media.giphy.com/media/abc/giphy.gif'), true);
+    assert.equal(validate('https://media0.giphy.com/media/abc/200w.gif'), true);
+    assert.equal(validate('https://media.giphy.com.evil.example/a.gif'), false);
+    assert.equal(validate('http://media.giphy.com/media/abc/giphy.gif'), false);
+    assert.equal(validate('https://example.com/giphy.gif'), false);
+    assert.equal(validate('https://media.giphy.com/a.png'), false);
 });
