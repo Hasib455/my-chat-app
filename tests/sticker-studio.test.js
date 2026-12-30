@@ -26,8 +26,8 @@ test('mobile composer groups media actions under one accessible attachment menu'
     const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
     assert.match(html, /id="attachment-toggle"[^>]*aria-haspopup="menu"/);
     assert.match(html, /id="attachment-menu"[^>]*role="menu"/);
-    assert.match(html, /style\.css\?v=promptly-mobile-ux-2/);
-    assert.match(html, /client\.js\?v=promptly-mobile-ux-2/);
+    assert.match(html, /style\.css\?v=promptly-chat-experience-1/);
+    assert.match(html, /client\.js\?v=promptly-chat-experience-1/);
     for (const id of ['image-btn', 'gif-btn', 'record-btn', 'sticker-btn']) {
         assert.match(html, new RegExp('id="' + id + '"'));
     }
@@ -35,11 +35,12 @@ test('mobile composer groups media actions under one accessible attachment menu'
     assert.match(css, /#send-btn svg/);
     assert.match(css, /#send-btn\s*\{[^}]*height:\s*42px/s);
     assert.match(client, /ArrowDown/);
-    assert.match(html, /id="emoji-toggle"[^>]*aria-controls="emoji-bar"/);
-    assert.match(html, /id="emoji-bar"[^>]*role="group"[^>]*hidden/);
+    assert.match(html, /id="emoji-toggle"[^>]*role="menuitem"/);
+    assert.match(html, /id="emoji-picker-dialog"/);
+    assert.match(html, /id="emoji-picker-search"/);
     assert.match(client, /menuItem\.id === 'emoji-toggle'/);
-    assert.match(client, /emojiBar\.querySelector\('button'\)\?\.focus\(\)/);
-    assert.match(css, /#emoji-bar\[hidden\]\s*\{\s*display:\s*none\s*!important/s);
+    assert.match(client, /openEmojiPicker\('message'\)/);
+    assert.match(client, /fetch\('\/emoji-data\.json'/);
     assert.match(client, /ArrowUp/);
     assert.match(client, /event\.key === 'Escape' && !attachmentMenu\.hidden/);
     assert.match(client, /if \(willOpen\) attachmentMenu\.querySelector/);

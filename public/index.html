@@ -12,7 +12,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="style.css?v=promptly-mobile-ux-2">
+    <link rel="stylesheet" href="style.css?v=promptly-chat-experience-1">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Open appearance settings" title="Appearance">✦</button>
@@ -71,17 +71,7 @@
                 <button id="gif-btn" type="button" role="menuitem"><span aria-hidden="true">GIF</span> GIF</button>
                 <button id="record-btn" type="button" role="menuitem"><span aria-hidden="true">🎙</span> Voice note</button>
                 <button id="sticker-btn" type="button" role="menuitem"><span aria-hidden="true">✦</span> Create sticker</button>
-                <button id="emoji-toggle" type="button" role="menuitem" aria-controls="emoji-bar" aria-expanded="false"><span aria-hidden="true">☺</span> Emoji</button>
-                <div id="emoji-bar" class="attachment-emoji-grid" role="group" aria-label="Quick emoji" hidden>
-                    <button type="button" role="menuitem" aria-label="Insert smiling face">😊</button>
-                    <button type="button" role="menuitem" aria-label="Insert laughing face">😂</button>
-                    <button type="button" role="menuitem" aria-label="Insert heart">❤️</button>
-                    <button type="button" role="menuitem" aria-label="Insert thumbs up">👍</button>
-                    <button type="button" role="menuitem" aria-label="Insert fire">🔥</button>
-                    <button type="button" role="menuitem" aria-label="Insert sparkle">✨</button>
-                    <button type="button" role="menuitem" aria-label="Insert surprised face">😮</button>
-                    <button type="button" role="menuitem" aria-label="Insert sad face">😢</button>
-                </div>
+                <button id="emoji-toggle" type="button" role="menuitem"><span aria-hidden="true">☺</span> Emoji catalogue</button>
             </div>
             <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
             <input type="text" id="msg-input" placeholder="Message… type @ for AI" autocomplete="off" aria-label="Write a message">
@@ -133,12 +123,39 @@
                 <button class="palette-card" type="button" data-palette-choice="forest" aria-pressed="false"><span class="palette-swatch swatch-forest"></span><strong>Forest</strong><small>Deep emerald</small></button>
             </div>
             <div class="appearance-divider"></div>
+            <div class="appearance-section-heading"><span>Message glass</span><span class="appearance-hint">Only changes how your messages look on this device</span></div>
+            <div class="bubble-colour-grid" role="group" aria-label="Choose your message bubble colour">
+                <button type="button" data-bubble-color="" aria-label="Use theme default message bubbles" title="Theme default"><span class="bubble-default-swatch">A</span></button>
+                <button type="button" data-bubble-color="#b99b63" aria-label="Champagne message bubbles" title="Champagne"><span style="--swatch:#b99b63"></span></button>
+                <button type="button" data-bubble-color="#6599d8" aria-label="Sky blue message bubbles" title="Sky"><span style="--swatch:#6599d8"></span></button>
+                <button type="button" data-bubble-color="#9a83d5" aria-label="Lavender message bubbles" title="Lavender"><span style="--swatch:#9a83d5"></span></button>
+                <button type="button" data-bubble-color="#d47f9f" aria-label="Rose message bubbles" title="Rose"><span style="--swatch:#d47f9f"></span></button>
+                <button type="button" data-bubble-color="#65ad98" aria-label="Mint message bubbles" title="Mint"><span style="--swatch:#65ad98"></span></button>
+                <label class="bubble-custom-colour" for="bubble-custom-colour">Custom <input id="bubble-custom-colour" type="color" value="#b99b63" aria-label="Choose a custom message bubble colour"></label>
+            </div>
+            <div class="appearance-divider"></div>
             <div class="appearance-section-heading"><span>Background image</span><span class="appearance-hint">Saved only on this device</span></div>
             <button id="wallpaper-browse-button" class="wallpaper-picker" type="button"><span class="wallpaper-icon" aria-hidden="true">▧</span><span><strong>Choose your own image</strong><small>JPG, PNG or WebP · optimised for your screen</small></span><span class="wallpaper-browse">Browse</span></button>
             <input id="wallpaper-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
             <p id="wallpaper-status" class="wallpaper-status" role="status" aria-live="polite">Your image stays private on this device.</p>
             <div class="wallpaper-actions"><button id="remove-wallpaper" type="button" class="quiet-action">Remove background</button><button id="theme-mode-toggle" type="button" class="theme-mode-toggle" aria-label="Switch to light mode"><span aria-hidden="true">☀</span> Switch to light mode</button></div>
             <p class="appearance-footnote">Your background image is never uploaded or shared with your chat partner.</p>
+        </section>
+    </dialog>
+
+    <dialog id="image-viewer-dialog" class="image-viewer-dialog" aria-label="Full-screen image viewer">
+        <button type="button" class="image-viewer-close" data-close-dialog="image-viewer-dialog" aria-label="Close image viewer">×</button>
+        <img id="image-viewer-content" alt="Shared image">
+    </dialog>
+
+    <dialog id="emoji-picker-dialog" class="promptly-dialog emoji-picker-dialog" aria-labelledby="emoji-picker-title">
+        <section class="emoji-picker-panel">
+            <div class="dialog-topline"><div><span class="dialog-eyebrow">THE FULL COLLECTION</span><h2 id="emoji-picker-title">Choose an emoji</h2></div><button class="dialog-close" type="button" data-close-dialog="emoji-picker-dialog" aria-label="Close emoji picker">×</button></div>
+            <label class="emoji-picker-search"><span aria-hidden="true">⌕</span><input id="emoji-picker-search" type="search" placeholder="Search 3,900+ emoji…" autocomplete="off" aria-label="Search all emoji"></label>
+            <div id="emoji-picker-categories" class="emoji-picker-categories" role="group" aria-label="Emoji categories"></div>
+            <div id="emoji-picker-grid" class="emoji-picker-grid" role="listbox" aria-label="Emoji results"></div>
+            <button id="emoji-picker-more" class="emoji-picker-more" type="button" hidden>Show more emoji</button>
+            <p id="emoji-picker-status" class="emoji-picker-status" role="status" aria-live="polite">Loading the emoji catalogue…</p>
         </section>
     </dialog>
 
@@ -194,6 +211,6 @@
 
     <script src="/socket.io/socket.io.js"></script>
     <script src="rtc-signaling.js?v=1"></script>
-    <script src="client.js?v=promptly-mobile-ux-2"></script>
+    <script src="client.js?v=promptly-chat-experience-1"></script>
 </body>
 </html>

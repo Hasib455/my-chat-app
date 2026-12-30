@@ -75,47 +75,86 @@ window.onblur = () => {
 };
 
 /**
- * 2. REACTION SYSTEM (Floating Menu)
+ * 2. REACTION SYSTEM
+ * A message is only reacted to through its smiley button or a deliberate long-press.
  */
-function showReactionMenu(e, msgElement) {
-    e.stopPropagation();
-    document.querySelectorAll('.reaction-menu').forEach(menu => menu.remove());
+let closeActiveReactionMenu = null;
+
+function sendReaction(msgElement, emoji) {
+    if (!msgElement?.isConnected || typeof emoji !== 'string') return;
+    applyReaction(msgElement, emoji, false);
+    socket.emit('send-reaction', { emoji, messageId: msgElement.id });
+}
+
+function showReactionMenu(event, msgElement) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    if (!msgElement?.isConnected) return;
+    closeActiveReactionMenu?.();
 
     const menu = document.createElement('div');
     menu.className = 'reaction-menu';
     menu.setAttribute('role', 'group');
     menu.setAttribute('aria-label', 'React to message');
-    const reactionEmojis = ['❤️', '🔥', '😂', '👍', '✨', '😮'];
+    const reactionEmojis = ['❤️', '🔥', '😂', '👍', '🥹', '✨'];
 
-    reactionEmojis.forEach(emoji => {
+    reactionEmojis.forEach((emoji) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'reaction-option';
         button.textContent = emoji;
-        button.setAttribute('aria-label', `React with ${emoji}`);
-        button.onclick = (ev) => {
-            ev.stopPropagation();
-            applyReaction(msgElement, emoji, false);
-            socket.emit('send-reaction', { emoji, messageId: msgElement.id });
+        button.setAttribute('aria-label', 'React with ' + emoji);
+        button.onclick = (clickEvent) => {
+            clickEvent.stopPropagation();
+            sendReaction(msgElement, emoji);
             menu.remove();
         };
         menu.appendChild(button);
     });
 
+    const moreButton = document.createElement('button');
+    moreButton.type = 'button';
+    moreButton.className = 'reaction-option reaction-more-option';
+    moreButton.textContent = '+';
+    moreButton.setAttribute('aria-label', 'More emoji reactions');
+    moreButton.title = 'Choose any emoji';
+    moreButton.onclick = (clickEvent) => {
+        clickEvent.stopPropagation();
+        menu.remove();
+        openEmojiPicker('reaction', msgElement);
+    };
+    menu.appendChild(moreButton);
+
     document.body.appendChild(menu);
     const rect = msgElement.getBoundingClientRect();
-    const menuWidth = menu.offsetWidth;
-    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - menuWidth / 2, window.innerWidth - menuWidth - 8));
-    menu.style.left = `${left}px`;
-    menu.style.top = `${Math.max(8, rect.top - menu.offsetHeight - 10)}px`;
+    const menuRect = menu.getBoundingClientRect();
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - menuRect.width / 2, window.innerWidth - menuRect.width - 8));
+    const above = rect.top - menuRect.height - 10;
+    menu.style.left = left + 'px';
+    menu.style.top = Math.max(8, above >= 8 ? above : Math.min(rect.bottom + 10, window.innerHeight - menuRect.height - 8)) + 'px';
 
-    const closeHandler = (event) => {
-        if (!menu.contains(event.target)) {
-            menu.remove();
-            window.removeEventListener('pointerdown', closeHandler);
-        }
+    const closeMenu = () => {
+        menu.remove();
+        window.removeEventListener('pointerdown', closeHandler);
+        document.removeEventListener('keydown', keyHandler);
+        if (closeActiveReactionMenu === closeMenu) closeActiveReactionMenu = null;
     };
+    closeActiveReactionMenu = closeMenu;
+    const closeHandler = (pointerEvent) => {
+        if (!menu.contains(pointerEvent.target)) closeMenu();
+    };
+    const keyHandler = (keyEvent) => {
+        if (keyEvent.key === 'Escape') closeMenu();
+    };
+    menu.querySelectorAll('button').forEach((button) => {
+        const originalClick = button.onclick;
+        button.onclick = (clickEvent) => {
+            originalClick?.(clickEvent);
+            closeMenu();
+        };
+    });
     setTimeout(() => window.addEventListener('pointerdown', closeHandler), 0);
+    document.addEventListener('keydown', keyHandler);
 }
 
 function applyReaction(el, emoji, fromPartner) {
@@ -129,13 +168,14 @@ function applyReaction(el, emoji, fromPartner) {
     }
 
     const reactorClass = fromPartner ? 'res-partner' : 'res-me';
-    let badge = container.querySelector(`.${reactorClass}`);
+    let badge = container.querySelector('.' + reactorClass);
     if (!badge) {
         badge = document.createElement('span');
-        badge.className = `reaction-badge ${reactorClass}`;
+        badge.className = 'reaction-badge ' + reactorClass;
         container.appendChild(badge);
     }
     badge.textContent = emoji;
+    badge.setAttribute('aria-label', (fromPartner ? 'Their' : 'Your') + ' reaction: ' + emoji);
 }
 
 /** Render a small, safe Markdown subset. Raw HTML is never interpreted. */
@@ -257,6 +297,16 @@ function isSafeGiphyMediaUrl(value) {
     }
 }
 
+const imageViewerDialog = document.getElementById('image-viewer-dialog');
+const imageViewerContent = document.getElementById('image-viewer-content');
+
+function openImageViewer(src, alt = 'Shared image') {
+    if (typeof src !== 'string' || !src) return;
+    imageViewerContent.src = src;
+    imageViewerContent.alt = alt;
+    if (!imageViewerDialog.open) imageViewerDialog.showModal();
+}
+
 function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
     const msgDiv = document.createElement('div');
@@ -270,15 +320,23 @@ function addMessage(data) {
 
     // Never parse chat content as HTML. Messages are untrusted user input.
     if (data.type === 'image') {
-        const img = document.createElement('img');
         if (typeof data.text === 'string' &&
             /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data.text)) {
+            const openButton = document.createElement('button');
+            openButton.type = 'button';
+            openButton.className = 'message-image-open';
+            openButton.setAttribute('aria-label', 'Open shared image full screen');
+            const img = document.createElement('img');
             img.src = data.text;
-            img.alt = 'Shared image';
-            img.style.maxWidth = '100%';
-            img.style.borderRadius = '12px';
-            img.style.display = 'block';
-            msgDiv.appendChild(img);
+            img.alt = 'Shared image — select to view full screen';
+            img.className = 'message-image-thumb';
+            img.loading = 'lazy';
+            openButton.appendChild(img);
+            openButton.onclick = (clickEvent) => {
+                clickEvent.stopPropagation();
+                openImageViewer(data.text, 'Shared image from ' + (data.sender || 'chat'));
+            };
+            msgDiv.appendChild(openButton);
             appendChatHistory(`${data.sender} [${timeStr}]: (Image)`);
         } else {
             msgDiv.textContent = '[Unsupported image]';
@@ -286,13 +344,23 @@ function addMessage(data) {
         }
     } else if (data.type === 'gif') {
         if (isSafeGiphyMediaUrl(data.text)) {
+            const openButton = document.createElement('button');
+            openButton.type = 'button';
+            openButton.className = 'message-image-open gif-image-open';
+            openButton.setAttribute('aria-label', 'Open shared GIF full screen');
             const img = document.createElement('img');
             img.src = data.text;
-            img.alt = 'GIF shared in chat';
+            img.alt = 'GIF shared in chat — select to view full screen';
             img.loading = 'lazy';
             img.referrerPolicy = 'no-referrer';
+            img.className = 'message-image-thumb';
+            openButton.appendChild(img);
+            openButton.onclick = (clickEvent) => {
+                clickEvent.stopPropagation();
+                openImageViewer(data.text, 'GIF shared by ' + (data.sender || 'chat'));
+            };
             msgDiv.classList.add('gif-message');
-            msgDiv.appendChild(img);
+            msgDiv.appendChild(openButton);
             appendChatHistory(`${data.sender} [${timeStr}]: (GIF)`);
         } else {
             msgDiv.textContent = '[Unsupported GIF]';
@@ -334,17 +402,46 @@ function addMessage(data) {
         document.title = `(${unreadCount}) New Message!`;
     }
 
-    // Keep message reactions available to pointer and keyboard users.
-    msgDiv.tabIndex = 0;
-    msgDiv.setAttribute('role', 'group');
-    msgDiv.setAttribute('aria-label', `Message from ${data.sender || 'Stranger'}. Press Enter or Space to react.`);
-    msgDiv.onclick = (e) => showReactionMenu(e, msgDiv);
-    msgDiv.onkeydown = (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            showReactionMenu(event, msgDiv);
-        }
+    // The smiley-plus is the explicit reaction affordance. A normal tap on text does nothing.
+    const reactionTrigger = document.createElement('button');
+    reactionTrigger.type = 'button';
+    reactionTrigger.className = 'reaction-trigger';
+    const reactionFace = document.createElement('span');
+    reactionFace.className = 'reaction-face';
+    reactionFace.textContent = '🙂';
+    const reactionPlus = document.createElement('span');
+    reactionPlus.className = 'reaction-trigger-plus';
+    reactionPlus.textContent = '+';
+    reactionTrigger.append(reactionFace, reactionPlus);
+    reactionTrigger.setAttribute('aria-label', 'Add a reaction to this message');
+    reactionTrigger.title = 'Add reaction';
+    reactionTrigger.onclick = (clickEvent) => showReactionMenu(clickEvent, msgDiv);
+    msgDiv.appendChild(reactionTrigger);
+
+    let longPressTimer = null;
+    const cancelLongPress = () => {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+        msgDiv.classList.remove('is-pressing');
     };
+    msgDiv.addEventListener('pointerdown', (pointerEvent) => {
+        if (pointerEvent.target.closest('button, a, input, audio')) return;
+        msgDiv.classList.add('is-pressing');
+        longPressTimer = setTimeout(() => {
+            longPressTimer = null;
+            showReactionMenu(pointerEvent, msgDiv);
+            msgDiv.classList.remove('is-pressing');
+        }, 520);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((eventName) => {
+        msgDiv.addEventListener(eventName, cancelLongPress);
+    });
+    msgDiv.addEventListener('contextmenu', (contextEvent) => {
+        if (contextEvent.target.closest('button, a, input, audio')) return;
+        contextEvent.preventDefault();
+        cancelLongPress();
+        showReactionMenu(contextEvent, msgDiv);
+    });
 
     // Smart Auto-Scroll Calculation
     const threshold = 100; 
@@ -591,15 +688,130 @@ rtcSignalQueue.onError = (error) => {
     endCall(true, 'The video connection could not be established. Please try calling again.');
 };
 
+const emojiPickerDialog = document.getElementById('emoji-picker-dialog');
+const emojiPickerSearch = document.getElementById('emoji-picker-search');
+const emojiPickerCategories = document.getElementById('emoji-picker-categories');
+const emojiPickerGrid = document.getElementById('emoji-picker-grid');
+const emojiPickerMore = document.getElementById('emoji-picker-more');
+const emojiPickerStatus = document.getElementById('emoji-picker-status');
+let emojiCatalogue = null;
+let emojiCataloguePromise = null;
+let emojiPickerContext = null;
+let emojiPickerCategory = 'All';
+let emojiPickerLimit = 120;
+const emojiCategoryNames = [
+    'All', 'Smileys & Emotion', 'People & Body', 'Animals & Nature',
+    'Food & Drink', 'Travel & Places', 'Activities', 'Objects', 'Symbols', 'Flags'
+];
+
+async function loadEmojiCatalogue() {
+    if (emojiCatalogue) return emojiCatalogue;
+    if (!emojiCataloguePromise) {
+        emojiCataloguePromise = fetch('/emoji-data.json', { cache: 'force-cache' })
+            .then((response) => {
+                if (!response.ok) throw new Error('Emoji catalogue could not be loaded.');
+                return response.json();
+            })
+            .then((items) => {
+                if (!Array.isArray(items) || items.length < 1000) throw new Error('Emoji catalogue is incomplete.');
+                emojiCatalogue = items;
+                return items;
+            });
+    }
+    return emojiCataloguePromise;
+}
+
+function renderEmojiCategories() {
+    emojiPickerCategories.replaceChildren();
+    emojiCategoryNames.forEach((category) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'emoji-category' + (category === emojiPickerCategory ? ' is-selected' : '');
+        button.textContent = category === 'All' ? 'All' : category;
+        button.setAttribute('aria-pressed', String(category === emojiPickerCategory));
+        button.onclick = () => {
+            emojiPickerCategory = category;
+            emojiPickerLimit = 120;
+            renderEmojiPicker();
+        };
+        emojiPickerCategories.appendChild(button);
+    });
+}
+
+function renderEmojiPicker() {
+    if (!emojiCatalogue) return;
+    const query = emojiPickerSearch.value.trim().toLowerCase();
+    const filtered = emojiCatalogue.filter((item) => {
+        const matchesCategory = emojiPickerCategory === 'All' || item[2] === emojiPickerCategory;
+        const matchesSearch = !query || item[1].includes(query) || item[3].includes(query);
+        return matchesCategory && matchesSearch;
+    });
+    emojiPickerGrid.replaceChildren();
+    filtered.slice(0, emojiPickerLimit).forEach((item) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'emoji-catalogue-item';
+        button.textContent = item[0];
+        button.setAttribute('role', 'option');
+        button.setAttribute('aria-label', item[1]);
+        button.title = item[1];
+        button.onclick = () => {
+            const context = emojiPickerContext;
+            if (context?.mode === 'reaction') {
+                sendReaction(context.target, item[0]);
+            } else {
+                const start = msgInput.selectionStart ?? msgInput.value.length;
+                const end = msgInput.selectionEnd ?? start;
+                msgInput.setRangeText(item[0], start, end, 'end');
+                msgInput.focus();
+                msgInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            emojiPickerDialog.close();
+        };
+        emojiPickerGrid.appendChild(button);
+    });
+    emojiPickerMore.hidden = filtered.length <= emojiPickerLimit;
+    emojiPickerStatus.textContent = filtered.length
+        ? `${filtered.length.toLocaleString()} emoji available`
+        : 'No emoji found. Try another search.';
+    renderEmojiCategories();
+}
+
+async function openEmojiPicker(mode = 'message', target = null) {
+    emojiPickerContext = { mode, target };
+    emojiPickerCategory = 'All';
+    emojiPickerLimit = 120;
+    emojiPickerSearch.value = '';
+    emojiPickerGrid.replaceChildren();
+    emojiPickerStatus.textContent = 'Loading the emoji catalogue…';
+    renderEmojiCategories();
+    if (!emojiPickerDialog.open) emojiPickerDialog.showModal();
+    emojiPickerSearch.focus();
+    try {
+        await loadEmojiCatalogue();
+        renderEmojiPicker();
+    } catch {
+        emojiCataloguePromise = null;
+        emojiPickerStatus.textContent = 'The emoji catalogue could not be loaded. Please try again.';
+    }
+}
+
+emojiPickerSearch.addEventListener('input', () => {
+    emojiPickerCategory = 'All';
+    emojiPickerLimit = 120;
+    renderEmojiPicker();
+});
+emojiPickerMore.onclick = () => {
+    emojiPickerLimit += 120;
+    renderEmojiPicker();
+};
+
 const attachmentToggle = document.getElementById('attachment-toggle');
 const attachmentMenu = document.getElementById('attachment-menu');
 const emojiToggle = document.getElementById('emoji-toggle');
-const emojiBar = document.getElementById('emoji-bar');
 
 function closeAttachmentMenu(returnFocus = false) {
     attachmentMenu.hidden = true;
-    emojiBar.hidden = true;
-    emojiToggle.setAttribute('aria-expanded', 'false');
     attachmentToggle.setAttribute('aria-expanded', 'false');
     if (returnFocus) attachmentToggle.focus();
 }
@@ -611,8 +823,7 @@ attachmentToggle.onclick = () => {
     if (willOpen) attachmentMenu.querySelector('[role="menuitem"]')?.focus();
 };
 attachmentMenu.addEventListener('keydown', (event) => {
-    const items = [...attachmentMenu.querySelectorAll('[role="menuitem"]:not(:disabled)')]
-        .filter((item) => !item.closest('[hidden]'));
+    const items = [...attachmentMenu.querySelectorAll('[role="menuitem"]:not(:disabled)')];
     if (!items.length) return;
     const currentIndex = items.indexOf(document.activeElement);
     let nextIndex;
@@ -628,10 +839,8 @@ attachmentMenu.addEventListener('click', (event) => {
     const menuItem = event.target.closest('[role="menuitem"]');
     if (!menuItem) return;
     if (menuItem.id === 'emoji-toggle') {
-        const willOpen = emojiBar.hidden;
-        emojiBar.hidden = !willOpen;
-        emojiToggle.setAttribute('aria-expanded', String(willOpen));
-        if (willOpen) emojiBar.querySelector('button')?.focus();
+        closeAttachmentMenu();
+        openEmojiPicker('message');
         return;
     }
     closeAttachmentMenu();
@@ -1192,6 +1401,39 @@ function applyPalette(palette) {
     syncBrowserThemeColor();
 }
 
+function applyMessageBubbleColor(hex) {
+    const safeHex = typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex) ? hex : '';
+    const customInput = document.getElementById('bubble-custom-colour');
+    if (customInput) customInput.value = safeHex || '#b99b63';
+    document.querySelectorAll('[data-bubble-color]').forEach((button) => {
+        const selected = button.dataset.bubbleColor.toLowerCase() === safeHex.toLowerCase();
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
+    if (!safeHex) {
+        document.body.style.removeProperty('--bubble-me');
+        document.body.style.removeProperty('--bubble-me-border');
+        document.body.style.removeProperty('--bubble-me-text');
+        localStorage.removeItem('Promptly-bubble-color');
+        return;
+    }
+    const red = parseInt(safeHex.slice(1, 3), 16);
+    const green = parseInt(safeHex.slice(3, 5), 16);
+    const blue = parseInt(safeHex.slice(5, 7), 16);
+    const linear = (channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    };
+    const luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+    const whiteContrast = 1.05 / (luminance + 0.05);
+    const darkContrast = (luminance + 0.05) / 0.056;
+    const textColour = whiteContrast >= darkContrast ? '#ffffff' : '#18202a';
+    document.body.style.setProperty('--bubble-me', `linear-gradient(135deg,rgba(${red},${green},${blue},.52),rgba(${red},${green},${blue},.28))`);
+    document.body.style.setProperty('--bubble-me-border', `rgba(${red},${green},${blue},.68)`);
+    document.body.style.setProperty('--bubble-me-text', textColour);
+    localStorage.setItem('Promptly-bubble-color', safeHex);
+}
+
 function applyWallpaper(dataUrl) {
     if (typeof dataUrl !== 'string' || !/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 1_500_000) {
         document.body.classList.remove('has-wallpaper');
@@ -1204,6 +1446,7 @@ function applyWallpaper(dataUrl) {
 
 applyThemeMode(localStorage.getItem('Promptly-theme'));
 applyPalette(localStorage.getItem('Promptly-palette') || 'atelier');
+applyMessageBubbleColor(localStorage.getItem('Promptly-bubble-color') || '');
 const savedWallpaper = localStorage.getItem('Promptly-wallpaper');
 if (savedWallpaper) applyWallpaper(savedWallpaper);
 
@@ -1214,13 +1457,22 @@ themeModeToggle.onclick = () => applyThemeMode(
 document.querySelectorAll('[data-palette-choice]').forEach((button) => {
     button.addEventListener('click', () => applyPalette(button.dataset.paletteChoice));
 });
+document.querySelectorAll('[data-bubble-color]').forEach((button) => {
+    button.addEventListener('click', () => applyMessageBubbleColor(button.dataset.bubbleColor));
+});
+document.getElementById('bubble-custom-colour').addEventListener('input', (event) => {
+    applyMessageBubbleColor(event.target.value);
+});
 document.querySelectorAll('[data-close-dialog]').forEach((button) => {
     button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog)?.close());
 });
-[appearanceDialog, document.getElementById('gif-dialog'), document.getElementById('sticker-dialog')].forEach((dialog) => {
+[appearanceDialog, emojiPickerDialog, imageViewerDialog, document.getElementById('gif-dialog'), document.getElementById('sticker-dialog')].forEach((dialog) => {
     dialog.addEventListener('click', (event) => {
         if (event.target === dialog) dialog.close();
     });
+});
+imageViewerDialog.addEventListener('close', () => {
+    imageViewerContent.removeAttribute('src');
 });
 
 const wallpaperInput = document.getElementById('wallpaper-input');

@@ -44,9 +44,12 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 7. Repeat the call test across different networks. Promptly uses public STUN servers by default and supports optional short-lived TURN REST credentials. Until a TURN relay is provisioned and configured, some restrictive NATs/firewalls may still prevent calls even when signaling is correct.
 8. Test typing indicators and message reactions in both directions.
 9. Open Sticker Studio, create a preview, edit the caption/style, send the sticker, and confirm the generated PNG appears for both participants. Verify that opening or previewing a sticker does not send anything until the user taps Send sticker.
-10. Test the AI mention, room cooldown, usage cap, and private unlock.
-11. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
-12. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
+10. Test the mobile chat experience: images should appear as compact previews and open full-screen when tapped; a normal message tap should not open reactions, while the smiley-plus and a long-press should.
+11. Open the emoji catalogue from the attachment menu and from the reaction tray; verify search, categories, skin-tone variants, emoji insertion, and a custom emoji reaction between both participants.
+12. In Appearance Studio, choose a wallpaper and verify it is visible through the chat shell; reload and confirm it persists locally. Change the outgoing message glass colour and verify it persists after reload.
+13. Test the AI mention, room cooldown, usage cap, and private unlock.
+14. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
+15. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
 
 ## Launch-readiness items
 
