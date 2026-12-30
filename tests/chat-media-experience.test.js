@@ -215,3 +215,11 @@ test('attachment menu uses consistent scalable SVG icons instead of the photo re
     assert.match(html, /id="sticker-btn"[\s\S]*?class="attachment-icon"[\s\S]*?<svg/);
     assert.match(html, /id="emoji-toggle"[\s\S]*?class="attachment-icon"[\s\S]*?<svg/);
 });
+
+
+test('socket server detects abruptly closed mobile clients promptly', () => {
+    const server = read('server.js');
+    assert.match(server, /pingInterval:\s*5000/);
+    assert.match(server, /pingTimeout:\s*5000/);
+    assert.match(server, /activeSocket\.disconnect\(true\)/);
+});
