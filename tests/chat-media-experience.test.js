@@ -74,8 +74,7 @@ test('wallpapers show through the chat shell and message glass colours persist l
     assert.match(css, /--wallpaper-accent-rgb/);
     assert.match(client, /wallpaper-portrait-source/);
     assert.match(css, /wallpaper-portrait-source::after[\s\S]*?background-size:\s*contain/);
-    assert.match(css, /#chat-container\.has-wallpaper::before[\s\S]*?filter:blur\(26px\)/);
-    assert.match(css, /#chat-container\.has-wallpaper #messages\s*\{\s*background:\s*transparent/);
+        assert.match(css, /#chat-container\.has-wallpaper #messages\s*\{\s*background:\s*transparent/);
     assert.doesNotMatch(css, /body\.has-wallpaper/);
     assert.match(css, /background-size:\s*100% 100%, cover/);
     assert.match(css, /background-attachment:\s*scroll, scroll/);
@@ -108,8 +107,8 @@ test('mobile wallpaper storage, seen receipts and room exit are resilient', () =
     assert.doesNotMatch(client, /alert\("The stranger has disconnected\."\)/);
     assert.match(css, /right:\s*-7px;\s*bottom:\s*-7px/);
     assert.match(css, /\.image-viewer-actions\s*\{[^}]*top:\s*max\(14px/s);
-    assert.match(html, /style\.css\?v=promptly-wallpaper-sides-3/);
-    assert.match(html, /client\.js\?v=promptly-glass-attachments-2/);
+    assert.match(html, /style\.css\?v=promptly-wallpaper-glass-4/);
+    assert.match(html, /client\.js\?v=promptly-wallpaper-glass-4/);
     assert.match(html, /<button id="leave-btn"[^>]*><svg/);
 });
 
@@ -169,8 +168,8 @@ test('desktop layout is constrained to a 16:9 canvas and header utilities are gr
     assert.match(css, /\.msg:has\(\.message-image-open\)\s*\{\s*padding:\s*3px 3px 5px/);
     assert.match(html, /id="header-tools-menu"[^>]*popover="auto"[\s\S]*?id="save-btn"[\s\S]*?id="call-btn"[\s\S]*?id="report-btn"/);
     assert.match(html, /id="leave-btn"/);
-    assert.match(html, /client\.js\?v=promptly-glass-attachments-2/);
-    assert.match(html, /style\.css\?v=promptly-wallpaper-sides-3/);
+    assert.match(html, /client\.js\?v=promptly-wallpaper-glass-4/);
+    assert.match(html, /style\.css\?v=promptly-wallpaper-glass-4/);
 });
 
 
@@ -193,19 +192,17 @@ test('header actions stay above chat content, animate smoothly and import copied
     assert.match(css, /#header-tools-menu > #save-btn[\s\S]*?106,201,187/);
     assert.match(css, /#header-tools-menu > #call-btn[\s\S]*?76,150,92/);
     assert.match(css, /#header-tools-menu\.header-tools-menu\s*\{[\s\S]*?backdrop-filter:\s*blur\(30px\)/);
-    assert.match(html, /client\.js\?v=promptly-glass-attachments-2/);
-    assert.match(html, /style\.css\?v=promptly-wallpaper-sides-3/);
+    assert.match(html, /client\.js\?v=promptly-wallpaper-glass-4/);
+    assert.match(html, /style\.css\?v=promptly-wallpaper-glass-4/);
 });
 
 
 test('wide portrait wallpapers use a blurred full-bleed colour field behind the sharp contained image', () => {
     const css = read('public/style.css');
     const js = read('public/client.js');
-    assert.match(css, /background-size:100% 100%,100% 100%/);
-    assert.match(css, /filter:\s*blur\(26px\) saturate\(1\.65\) brightness\(1\.02\)/);
-    assert.match(css, /#chat-container\.has-wallpaper::before\s*\{[^}]*background-size:\s*100% 100%,\s*100% 100%/);
-    assert.match(css, /Keep the blurred wallpaper full-bleed[\s\S]*?#chat-container\.has-wallpaper::before\s*\{[^}]*background-size:\s*100% 100%,\s*100% 100%/);
-    assert.match(css, /wallpaper-portrait-source::after\s*\{\s*background-size:contain/);
+    assert.match(css, /#wallpaper-backdrop[\\s\\S]*?background-size:\\s*cover/);
+        assert.match(css, /#chat-container\.has-wallpaper::before\s*\{[^}]*background-size:\s*100% 100%,\s*100% 100%/);
+        assert.match(css, /wallpaper-portrait-source::after\s*\{\s*background-size:contain/);
     assert.match(js, /window\.addEventListener\('pagehide', notifySessionClosing\)/);
     assert.match(js, /window\.addEventListener\('beforeunload', notifySessionClosing\)/);
 });
@@ -221,7 +218,28 @@ test('attachment menu uses consistent scalable SVG icons instead of the photo re
 
 test('socket server detects abruptly closed mobile clients promptly', () => {
     const server = read('server.js');
-    assert.match(server, /pingInterval:\s*5000/);
-    assert.match(server, /pingTimeout:\s*5000/);
+    assert.match(server, /pingInterval:\s*2000/);
+    assert.match(server, /pingTimeout:\s*2000/);
     assert.match(server, /activeSocket\.disconnect\(true\)/);
+});
+
+
+test('wide wallpaper uses a dedicated full-bleed blurred DOM layer, independent of legacy pseudo rules', () => {
+    const client = read('public/client.js');
+    const css = read('public/style.css');
+    assert.match(client, /wallpaperBackdrop = document\.createElement\('div'\)/);
+    assert.match(client, /wallpaperBackdrop\.id = 'wallpaper-backdrop'/);
+    assert.match(css, /#chat-container\.has-wallpaper > #wallpaper-backdrop\s*\{[^}]*background-size:\s*cover/s);
+    assert.match(css, /filter:\s*blur\(34px\) saturate\(1\.5\) brightness\(\.92\)/);
+    assert.match(css, /#chat-container\.has-wallpaper::before\s*\{\s*content:\s*none !important/s);
+    assert.match(css, /wallpaper-portrait-source::after\s*\{\s*background-size:\s*contain/s);
+});
+
+test('Safari close sends beacon and keepalive request, with a shorter heartbeat fallback', () => {
+    const client = read('public/client.js');
+    const server = read('server.js');
+    assert.match(client, /navigator\.sendBeacon\('\/api\/session-close'/);
+    assert.match(client, /keepalive:\s*true/);
+    assert.match(server, /pingInterval:\s*2000/);
+    assert.match(server, /pingTimeout:\s*2000/);
 });
