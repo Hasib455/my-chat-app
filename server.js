@@ -150,8 +150,14 @@ const server = http.createServer(app);
  * Initialize Socket.io with a 10MB buffer. 
  * This is CRITICAL for the image-sharing feature to work without disconnecting.
  */
+const { isAllowedSocketOrigin } = require('./lib/socket-origin');
 const io = new Server(server, {
     maxHttpBufferSize: 1e7,
+    // Browser sockets may only originate from the same host as the HTTP service.
+    // Requests without Origin remain available for non-browser health/debug clients.
+    allowRequest: (req, callback) => callback(null,
+        isAllowedSocketOrigin(req.headers.origin, req.headers.host)
+    ),
     // Faster dead-peer detection is the fallback when a mobile browser is killed
     // before its pagehide beacon can reach the server.
     pingInterval: 5000,
