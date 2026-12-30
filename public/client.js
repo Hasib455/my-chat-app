@@ -1415,8 +1415,14 @@ function applyMessageBubbleColor(hex) {
     const red = parseInt(safeHex.slice(1, 3), 16);
     const green = parseInt(safeHex.slice(3, 5), 16);
     const blue = parseInt(safeHex.slice(5, 7), 16);
-    const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
-    const textColour = luminance > 0.68 ? '#18202a' : '#ffffff';
+    const linear = (channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    };
+    const luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+    const whiteContrast = 1.05 / (luminance + 0.05);
+    const darkContrast = (luminance + 0.05) / 0.056;
+    const textColour = whiteContrast >= darkContrast ? '#ffffff' : '#18202a';
     document.body.style.setProperty('--bubble-me', `linear-gradient(135deg,rgba(${red},${green},${blue},.52),rgba(${red},${green},${blue},.28))`);
     document.body.style.setProperty('--bubble-me-border', `rgba(${red},${green},${blue},.68)`);
     document.body.style.setProperty('--bubble-me-text', textColour);
