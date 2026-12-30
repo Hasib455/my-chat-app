@@ -78,6 +78,8 @@ window.onblur = () => {
  * 2. REACTION SYSTEM
  * A message is only reacted to through its smiley button or a deliberate long-press.
  */
+let closeActiveReactionMenu = null;
+
 function sendReaction(msgElement, emoji) {
     if (!msgElement?.isConnected || typeof emoji !== 'string') return;
     applyReaction(msgElement, emoji, false);
@@ -88,7 +90,7 @@ function showReactionMenu(event, msgElement) {
     event?.preventDefault?.();
     event?.stopPropagation?.();
     if (!msgElement?.isConnected) return;
-    document.querySelectorAll('.reaction-menu').forEach((menu) => menu.remove());
+    closeActiveReactionMenu?.();
 
     const menu = document.createElement('div');
     menu.className = 'reaction-menu';
@@ -135,7 +137,9 @@ function showReactionMenu(event, msgElement) {
         menu.remove();
         window.removeEventListener('pointerdown', closeHandler);
         document.removeEventListener('keydown', keyHandler);
+        if (closeActiveReactionMenu === closeMenu) closeActiveReactionMenu = null;
     };
+    closeActiveReactionMenu = closeMenu;
     const closeHandler = (pointerEvent) => {
         if (!menu.contains(pointerEvent.target)) closeMenu();
     };
