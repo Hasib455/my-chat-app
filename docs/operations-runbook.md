@@ -49,7 +49,7 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 12. In Appearance Studio, choose a wallpaper and verify it is visible through the chat shell; reload and confirm it persists locally. Change the outgoing message glass colour and verify it persists after reload.
 13. Test the AI mention, room cooldown, usage cap, and private unlock.
 14. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
-12. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
+15. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
 
 ## Launch-readiness items
 
