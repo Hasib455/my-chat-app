@@ -16,7 +16,7 @@ test('local emoji catalogue includes thousands of emoji and skin-tone variants',
     assert.ok(catalogue.some((item) => item[2] === 'Food & Drink'));
 });
 
-test('message actions appear on long-press and provide reply, react and copy without a permanent emoji button', () => {
+test('message actions open by click or long-press and provide reply, react and copy', () => {
     const client = read('public/client.js');
     const html = read('public/index.html');
     const server = read('server.js');
@@ -29,7 +29,14 @@ test('message actions appear on long-press and provide reply, react and copy wit
     assert.match(client, /message-reply-quote/);
     assert.match(client, /addAction\('React'/);
     assert.match(client, /addAction\('Copy'/);
-    assert.match(client, /showMessageActionMenu\(pointerEvent, msgDiv\)/);
+    assert.match(client, /showMessageActionMenu\(\{/);
+    assert.match(client, /className = 'message-actions-trigger'/);
+    assert.match(client, /actionTrigger\.onclick = \(clickEvent\) => showMessageActionMenu/);
+    assert.match(client, /addEventListener\('touchstart'/);
+    assert.match(client, /addEventListener\('touchmove'/);
+    assert.match(client, /pointerEvent\.pointerType !== 'mouse'/);
+    assert.match(client, /chatSurface\.classList\.add\('has-wallpaper'\)/);
+    assert.doesNotMatch(client, /document\.body\.classList\.add\('has-wallpaper'\)/);
     assert.match(client, /showMessageActionMenu\(contextEvent, msgDiv\)/);
     assert.doesNotMatch(client, /reactionFace\.textContent/);
     assert.doesNotMatch(client, /reactionTrigger\.className/);
@@ -48,6 +55,9 @@ test('shared images render as compact previews and open in a full-screen viewer'
     assert.match(html, /id="image-viewer-dialog"/);
     assert.match(html, /id="image-viewer-download"/);
     assert.match(html, /id="image-viewer-copy"/);
+    assert.match(html, /aria-label="Download image"[^>]*title="Download image"/);
+    assert.match(html, /aria-label="Copy image"[^>]*title="Copy image"/);
+    assert.match(html, /image-viewer-download[\s\S]*?<svg/);
     assert.match(client, /image-viewer-download/);
     assert.match(client, /image-viewer-copy/);
     assert.match(css, /\.message-image-thumb\s*\{[^}]*max-height:\s*230px/s);
@@ -59,15 +69,20 @@ test('wallpapers show through the chat shell and message glass colours persist l
     const client = read('public/client.js');
     const html = read('public/index.html');
     const css = read('public/style.css');
-    assert.match(css, /body\.has-wallpaper #chat-container\s*\{/);
-    assert.match(css, /body\.has-wallpaper #messages\s*\{\s*background:\s*transparent/);
+    assert.match(css, /#chat-container\.has-wallpaper\s*\{/);
+    assert.match(css, /#chat-container\.has-wallpaper #messages\s*\{\s*background:\s*transparent/);
+    assert.doesNotMatch(css, /body\.has-wallpaper/);
+    assert.match(css, /background-size:\s*100% 100%, contain/);
+    assert.match(css, /background-attachment:\s*scroll, scroll/);
+    assert.match(css, /\.message-actions-trigger\s*\{/);
     assert.match(html, /data-bubble-color="#b99b63"/);
     assert.match(html, /id="bubble-custom-colour"/);
     assert.match(client, /function applyMessageBubbleColor\(hex\)/);
     assert.match(client, /localStorage\.setItem\('Promptly-bubble-color'/);
     assert.match(client, /localStorage\.getItem\('Promptly-wallpaper'/);
-    assert.match(css, /background-size:100% 100%,contain/);
-    assert.match(css, /backdrop-filter: blur\(3px\) saturate\(115%\)/);
+    assert.match(client, /2560 \/ image\.width/);
+    assert.match(client, /'image\/webp', 0\.88/);
+    assert.match(client, /dataUrl\.length > 1_800_000/);
     assert.match(html, /data-bubble-color="#e0a45f"/);
     assert.match(html, /data-bubble-color="#5eafc4"/);
 });

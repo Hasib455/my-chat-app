@@ -647,15 +647,7 @@ html, body {
 }
 html,body { background-color:var(--page); }
 html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glow),transparent 40%),radial-gradient(ellipse at 85% 90%,rgba(74,114,117,.09),transparent 40%); }
-body.has-wallpaper {
-    background-color:#090b10;
-    background-image:linear-gradient(135deg,rgba(5,8,13,.10),rgba(5,8,13,.16)),var(--user-wallpaper);
-    background-size:100% 100%,contain;background-position:center,center;background-repeat:no-repeat,no-repeat;background-attachment:fixed,fixed;
-}
-body.has-wallpaper[data-theme="light"] {
-    background-color:#e9edf3;
-    background-image:linear-gradient(135deg,rgba(245,245,245,.06),rgba(245,245,245,.10)),var(--user-wallpaper);
-}
+
 #theme-toggle {
     display:grid;place-items:center;font-size:1.15rem;
     border-color:rgba(215,189,134,.25);color:var(--accent);
@@ -950,7 +942,8 @@ body.has-wallpaper[data-theme="light"] {
     border: 0; border-radius: 11px; color: var(--text); background: transparent;
     font: 600 .72rem 'DM Sans',sans-serif; cursor: pointer;
 }
-.message-action-item span:first-child { color: var(--accent); font-size: 1.15rem; line-height: 1; }
+.message-action-item span:first-child { display: grid; place-items: center; color: var(--accent); font-size: 1.15rem; line-height: 1; }
+.message-action-item svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .message-action-item:hover, .message-action-item:focus-visible { background: var(--panel-hover); outline: none; }
 .reaction-menu { max-width: calc(100vw - 16px); flex-wrap: wrap; border-radius: 20px; }
 .reaction-more-option { color: var(--accent); background: var(--panel-hover); font-size: 1.55rem; font-weight: 500; }
@@ -997,12 +990,13 @@ body.has-wallpaper[data-theme="light"] {
     display: flex; gap: 10px; transform: translateX(-50%);
 }
 .image-viewer-actions button {
-    min-width: 104px; min-height: 44px; padding: 0 17px;
-    border: 1px solid rgba(255,255,255,.2); border-radius: 99px;
+    width: 46px; height: 46px; display: grid; place-items: center;
+    padding: 0; border: 1px solid rgba(255,255,255,.2); border-radius: 50%;
     color: #fff; background: rgba(255,255,255,.12);
-    backdrop-filter: blur(16px); font: 600 .82rem 'DM Sans',sans-serif; cursor: pointer;
+    backdrop-filter: blur(16px); cursor: pointer;
 }
-.image-viewer-actions button:hover { background: rgba(255,255,255,.22); }
+.image-viewer-actions button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.image-viewer-actions button:hover { background: rgba(255,255,255,.22); transform: translateY(-1px); }
 
 /* Searchable full emoji catalogue. */
 .emoji-picker-dialog {
@@ -1164,24 +1158,50 @@ body.has-wallpaper[data-theme="light"] {
     cursor: pointer;
 }
 
-/* A selected wallpaper should be visible inside the conversation glass, not just around it. */
-body.has-wallpaper #chat-container {
-    background: linear-gradient(145deg,rgba(8,12,18,.12),rgba(8,12,18,.18));
-    backdrop-filter: blur(3px) saturate(115%);
+/* Wallpaper belongs to the conversation surface only, never the landing/setup page. */
+#chat-container.has-wallpaper {
+    background-color: var(--page);
+    background-image:
+        linear-gradient(135deg,rgba(5,8,13,.12),rgba(5,8,13,.20)),
+        var(--user-wallpaper);
+    background-size: 100% 100%, contain;
+    background-position: center, center;
+    background-repeat: no-repeat, no-repeat;
+    background-attachment: scroll, scroll;
+    backdrop-filter: none;
 }
-body.has-wallpaper[data-theme="light"] #chat-container {
-    background: linear-gradient(145deg,rgba(244,247,252,.28),rgba(235,240,248,.4));
+[data-theme="light"] #chat-container.has-wallpaper {
+    background-image:
+        linear-gradient(135deg,rgba(245,247,250,.10),rgba(245,247,250,.18)),
+        var(--user-wallpaper);
 }
-body.has-wallpaper #chat-header,
-body.has-wallpaper #input-area {
-    background: rgba(10,14,20,.12);
-    backdrop-filter: blur(5px);
+#chat-container.has-wallpaper #chat-header,
+#chat-container.has-wallpaper #input-area {
+    background: rgba(9,12,18,.18);
+    backdrop-filter: blur(2px);
 }
-body.has-wallpaper[data-theme="light"] #chat-header,
-body.has-wallpaper[data-theme="light"] #input-area {
-    background: rgba(255,255,255,.14);
+[data-theme="light"] #chat-container.has-wallpaper #chat-header,
+[data-theme="light"] #chat-container.has-wallpaper #input-area {
+    background: rgba(255,255,255,.18);
 }
-body.has-wallpaper #messages { background: transparent; }
+#chat-container.has-wallpaper #messages { background: transparent; }
+#chat-container.has-wallpaper #connection-banner { background: rgba(10,14,20,.2); }
+.msg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: pan-y; }
+.message-actions-trigger {
+    position: absolute; right: 7px; top: 7px; z-index: 4;
+    width: 30px; height: 30px; display: grid; place-items: center;
+    padding: 0; border: 1px solid var(--line); border-radius: 50%;
+    color: var(--accent); background: var(--panel);
+    box-shadow: 0 5px 16px rgba(0,0,0,.2); cursor: pointer;
+    opacity: 0; transform: scale(.88); transition: opacity .16s,transform .16s;
+}
+.message-actions-trigger svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.msg:hover .message-actions-trigger,.msg:focus-within .message-actions-trigger,
+.message-actions-trigger:focus-visible { opacity: 1; transform: scale(1); }
+@media (hover:none) {
+    .message-actions-trigger { opacity: 1; transform: scale(1); }
+}
+
 
 @media (prefers-reduced-motion: reduce) {
     .msg, .message-action-menu, .emoji-catalogue-item, .message-image-thumb {
