@@ -171,7 +171,8 @@ test('header actions stay above chat content, animate smoothly and import copied
     assert.match(client, /async function imageFileFromClipboard\(clipboard\)/);
     assert.match(client, /clipboard\.getData\?\.\('text\/html'\)/);
     assert.match(client, /new URL\(candidate\)/);
-    assert.match(client, /mode: 'cors', credentials: 'omit'/);
+    assert.match(client, /credentials: 'same-origin'/);
+    assert.match(client, /fetch\('\/api\/import-image'/);
     assert.match(client, /sendImageFile\(file\)/);
     assert.match(css, /#chat-header\s*\{[^}]*z-index:\s*20/s);
     assert.match(css, /#header-tools\s*\{[^}]*z-index:\s*30/s);
