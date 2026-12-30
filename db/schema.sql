@@ -25,6 +25,14 @@ CREATE TABLE IF NOT EXISTS moderation_reports (
 ALTER TABLE moderation_reports
     ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;
 
+-- Apply a finite retention deadline to legacy pending reports as the schema is applied on startup.
+UPDATE moderation_reports
+SET delete_after = created_at + INTERVAL '30 days'
+WHERE status = 'pending' AND delete_after IS NULL;
+
+COMMENT ON COLUMN moderation_reports.delete_after IS
+    'Pending reports expire 30 days after submission; resolved reports expire 7 days after review.';
+
 COMMENT ON COLUMN moderation_reports.images IS
     'Up to three recent, bounded image data URLs captured only when a user explicitly submits a report.';
 
