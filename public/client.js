@@ -289,6 +289,16 @@ function isSafeGiphyMediaUrl(value) {
     }
 }
 
+const imageViewerDialog = document.getElementById('image-viewer-dialog');
+const imageViewerContent = document.getElementById('image-viewer-content');
+
+function openImageViewer(src, alt = 'Shared image') {
+    if (typeof src !== 'string' || !src) return;
+    imageViewerContent.src = src;
+    imageViewerContent.alt = alt;
+    if (!imageViewerDialog.open) imageViewerDialog.showModal();
+}
+
 function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
     const msgDiv = document.createElement('div');
@@ -302,15 +312,23 @@ function addMessage(data) {
 
     // Never parse chat content as HTML. Messages are untrusted user input.
     if (data.type === 'image') {
-        const img = document.createElement('img');
         if (typeof data.text === 'string' &&
             /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data.text)) {
+            const openButton = document.createElement('button');
+            openButton.type = 'button';
+            openButton.className = 'message-image-open';
+            openButton.setAttribute('aria-label', 'Open shared image full screen');
+            const img = document.createElement('img');
             img.src = data.text;
-            img.alt = 'Shared image';
-            img.style.maxWidth = '100%';
-            img.style.borderRadius = '12px';
-            img.style.display = 'block';
-            msgDiv.appendChild(img);
+            img.alt = 'Shared image — select to view full screen';
+            img.className = 'message-image-thumb';
+            img.loading = 'lazy';
+            openButton.appendChild(img);
+            openButton.onclick = (clickEvent) => {
+                clickEvent.stopPropagation();
+                openImageViewer(data.text, 'Shared image from ' + (data.sender || 'chat'));
+            };
+            msgDiv.appendChild(openButton);
             appendChatHistory(`${data.sender} [${timeStr}]: (Image)`);
         } else {
             msgDiv.textContent = '[Unsupported image]';
@@ -318,13 +336,23 @@ function addMessage(data) {
         }
     } else if (data.type === 'gif') {
         if (isSafeGiphyMediaUrl(data.text)) {
+            const openButton = document.createElement('button');
+            openButton.type = 'button';
+            openButton.className = 'message-image-open gif-image-open';
+            openButton.setAttribute('aria-label', 'Open shared GIF full screen');
             const img = document.createElement('img');
             img.src = data.text;
-            img.alt = 'GIF shared in chat';
+            img.alt = 'GIF shared in chat — select to view full screen';
             img.loading = 'lazy';
             img.referrerPolicy = 'no-referrer';
+            img.className = 'message-image-thumb';
+            openButton.appendChild(img);
+            openButton.onclick = (clickEvent) => {
+                clickEvent.stopPropagation();
+                openImageViewer(data.text, 'GIF shared by ' + (data.sender || 'chat'));
+            };
             msgDiv.classList.add('gif-message');
-            msgDiv.appendChild(img);
+            msgDiv.appendChild(openButton);
             appendChatHistory(`${data.sender} [${timeStr}]: (GIF)`);
         } else {
             msgDiv.textContent = '[Unsupported GIF]';
@@ -366,17 +394,40 @@ function addMessage(data) {
         document.title = `(${unreadCount}) New Message!`;
     }
 
-    // Keep message reactions available to pointer and keyboard users.
-    msgDiv.tabIndex = 0;
-    msgDiv.setAttribute('role', 'group');
-    msgDiv.setAttribute('aria-label', `Message from ${data.sender || 'Stranger'}. Press Enter or Space to react.`);
-    msgDiv.onclick = (e) => showReactionMenu(e, msgDiv);
-    msgDiv.onkeydown = (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            showReactionMenu(event, msgDiv);
-        }
+    // The smiley-plus is the explicit reaction affordance. A normal tap on text does nothing.
+    const reactionTrigger = document.createElement('button');
+    reactionTrigger.type = 'button';
+    reactionTrigger.className = 'reaction-trigger';
+    reactionTrigger.textContent = '☺+';
+    reactionTrigger.setAttribute('aria-label', 'Add a reaction to this message');
+    reactionTrigger.title = 'Add reaction';
+    reactionTrigger.onclick = (clickEvent) => showReactionMenu(clickEvent, msgDiv);
+    msgDiv.appendChild(reactionTrigger);
+
+    let longPressTimer = null;
+    const cancelLongPress = () => {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+        msgDiv.classList.remove('is-pressing');
     };
+    msgDiv.addEventListener('pointerdown', (pointerEvent) => {
+        if (pointerEvent.target.closest('button, a, input, audio')) return;
+        msgDiv.classList.add('is-pressing');
+        longPressTimer = setTimeout(() => {
+            longPressTimer = null;
+            showReactionMenu(pointerEvent, msgDiv);
+            msgDiv.classList.remove('is-pressing');
+        }, 520);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((eventName) => {
+        msgDiv.addEventListener(eventName, cancelLongPress);
+    });
+    msgDiv.addEventListener('contextmenu', (contextEvent) => {
+        if (contextEvent.target.closest('button, a, input, audio')) return;
+        contextEvent.preventDefault();
+        cancelLongPress();
+        showReactionMenu(contextEvent, msgDiv);
+    });
 
     // Smart Auto-Scroll Calculation
     const threshold = 100; 
