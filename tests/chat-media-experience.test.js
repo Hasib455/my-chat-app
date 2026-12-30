@@ -20,7 +20,8 @@ test('message reactions require the smiley control or a long press, not a normal
     const client = read('public/client.js');
     const html = read('public/index.html');
     assert.match(client, /function showReactionMenu\(event, msgElement\)/);
-    assert.match(client, /reactionTrigger\.textContent = '🙂\+'/);
+    assert.match(client, /reactionFace\.textContent = '🙂'/);
+    assert.match(client, /reactionPlus\.textContent = '\+'/);
     assert.match(client, /setTimeout\(\(\) => \{[\s\S]*?showReactionMenu\(pointerEvent, msgDiv\)/);
     assert.doesNotMatch(client, /msgDiv\.onclick\s*=/);
     assert.match(html, /id="emoji-picker-dialog"/);
