@@ -48,10 +48,12 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 11. Open the emoji catalogue from the attachment menu and from the reaction tray; verify search, categories, skin-tone variants, emoji insertion, and a custom emoji reaction between both participants.
 12. In Appearance Studio, choose a wallpaper on desktop and iPhone Safari. Verify it appears only in the chat surface, the full image remains visible, and it survives a reload (wallpaper data is stored locally in IndexedDB). Remove it and confirm the chat surface returns to its theme background. Change the outgoing message glass colour and verify it persists after reload.
 13. Send a text message from one device and confirm the sender sees `Sent`, then `Seen` after the recipient's chat is visible. Background the recipient tab, send another message, return to the tab, and confirm the pending read receipt arrives.
-14. Leave a chat from one device. Confirm the other device immediately returns to the setup screen without a blocking alert; confirm the leaving device also returns to setup.
+14. Leave a chat from one device. Confirm both devices immediately return to setup without a blocking alert.
 15. Test the AI mention, room cooldown, usage cap, and private unlock.
 16. In a dedicated test chat, submit a clearly labelled test report, confirm the chat ends for both users, sign in to the Safety Desk, review the report, and verify its status changes.
 17. Confirm the report contains recent text plus up to three eligible images, excludes voice notes, and that dashboard counts, search, filters, and status actions work.
+18. On desktop, switch between Wide view and Phone view; reload and confirm the selected layout persists. On mobile, verify the layout switch is hidden and the chat remains full-width.
+19. Open a shared image and use Copy. Confirm the destination receives actual image data (not a URL or text). Verify unsupported clipboard browsers display a clear message and never copy the image URL.
 
 ## Launch-readiness items
 

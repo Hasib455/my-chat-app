@@ -1323,3 +1323,100 @@ html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glo
     #header-actions #leave-btn { width:42px; min-width:42px; height:42px; }
     .image-viewer-actions { gap:9px; }
 }
+
+
+/* Final wallpaper framing: fill the entire conversation surface without letterbox bars. */
+#chat-container.has-wallpaper::before {
+    background-size: 100% 100%, cover;
+    background-position: center, center;
+}
+@media (min-width: 760px) {
+    #chat-container {
+        width: min(calc(100% - 36px), 1120px);
+        height: min(860px, calc(100dvh - 48px));
+    }
+    #chat-container.is-phone-layout {
+        width: min(calc(100% - 36px), 440px);
+        height: min(860px, calc(100dvh - 48px));
+    }
+}
+#header-actions #layout-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-width: 44px;
+    padding: 0 11px;
+    color: var(--text);
+    font-size: .72rem;
+    white-space: nowrap;
+}
+#header-actions #layout-toggle svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.image-viewer-status {
+    position: fixed;
+    top: max(76px, calc(env(safe-area-inset-top) + 64px));
+    left: 50%;
+    z-index: 8;
+    transform: translateX(-50%);
+    max-width: min(88vw, 440px);
+    padding: 9px 14px;
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 999px;
+    color: #fff;
+    background: rgba(8,10,14,.78);
+    font-size: .78rem;
+    text-align: center;
+    pointer-events: none;
+}
+.image-viewer-status:empty { display: none; }
+
+/* Make the smiley feel etched into the message edge, not like a floating reaction chip. */
+.message-actions-trigger {
+    right: -5px;
+    top: auto;
+    bottom: -7px;
+    width: 25px;
+    height: 25px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--accent);
+    opacity: 0;
+    transform: scale(.94);
+}
+.message-actions-trigger svg {
+    width: 19px;
+    height: 19px;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,.4));
+}
+.msg:hover .message-actions-trigger,
+.msg:focus-within .message-actions-trigger,
+.message-actions-trigger:focus-visible {
+    opacity: 1;
+    transform: scale(1);
+}
+@media (hover:none) {
+    .message-actions-trigger {
+        right: -5px;
+        bottom: -7px;
+        width: 25px;
+        height: 25px;
+        opacity: 1;
+        transform: scale(1);
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+    }
+}
+@media (max-width:759px) {
+    #header-actions #layout-toggle { display: none; }
+}
