@@ -660,8 +660,7 @@ ${userQuery}`;
     socket.on('message-seen', (data) => {
         const roomId = rooms[socket.id];
         const messageId = typeof data?.messageId === 'string' ? data.messageId : '';
-        if (!roomId || !messageId || messageId.length > 100 ||
-            !allowRateLimitedEvent(socket.data, 'lastMessageSeenAt', 80)) return;
+        if (!roomId || !messageId || messageId.length > 100) return;
         const ownerId = roomMessageOwners.get(roomId)?.get(messageId);
         if (ownerId && ownerId !== socket.id) io.to(ownerId).emit('message-seen', { messageId });
     });
@@ -812,7 +811,7 @@ ${userQuery}`;
         if (roomId) roomHistory.delete(roomId);
         if (roomId) roomImages.delete(roomId);
         if (roomId) roomAiUsage.delete(roomId);
-            roomMessageOwners.delete(roomId);
+        if (roomId) roomMessageOwners.delete(roomId);
 
         // Remove from waiting queue if they were still looking for a partner
         waitingUsers = waitingUsers.filter(u => u.id !== socket.id);
