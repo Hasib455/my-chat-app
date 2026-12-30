@@ -1,4 +1,4 @@
-const socket = io();
+const socket = io({ closeOnBeforeunload: true });
 
 // A page-close beacon lets the server end the room immediately even when Safari freezes the tab before Socket.IO's heartbeat expires.
 let sessionCloseRequested = false;
