@@ -12,6 +12,7 @@ const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImag
 const { allowRateLimitedEvent, allowRateLimitedBurst } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
 const { leaveRoomParticipants } = require('./lib/room-cleanup');
+const { buildVerifiedReply, recordRoomMessageDetails } = require('./lib/reply-validation');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { normalizeAiResponse } = require('./lib/ai-response');
@@ -149,8 +150,14 @@ const server = http.createServer(app);
  * Initialize Socket.io with a 10MB buffer. 
  * This is CRITICAL for the image-sharing feature to work without disconnecting.
  */
+const { isAllowedSocketOrigin } = require('./lib/socket-origin');
 const io = new Server(server, {
     maxHttpBufferSize: 1e7,
+    // Browser sockets may only originate from the same host as the HTTP service.
+    // Requests without Origin remain available for non-browser health/debug clients.
+    allowRequest: (req, callback) => callback(null,
+        isAllowedSocketOrigin(req.headers.origin, req.headers.host)
+    ),
     // Faster dead-peer detection is the fallback when a mobile browser is killed
     // before its pagehide beacon can reach the server.
     pingInterval: 5000,
@@ -197,6 +204,7 @@ let users = {};
 const roomHistory = new Map();
 const roomImages = new Map();
 const roomMessageOwners = new Map();
+const roomMessageDetails = new Map();
 const roomAiUsage = new Map();
 const roomReportInFlight = new Set();
 const callRegistry = new CallRegistry(30_000);
@@ -428,6 +436,7 @@ io.on('connection', (socket) => {
             roomHistory.set(roomId, []);
             roomImages.set(roomId, []);
             roomMessageOwners.set(roomId, new Map());
+            roomMessageDetails.set(roomId, new Map());
             roomAiUsage.set(roomId, { count: 0, inFlight: false, bypassEnabled: false });
 
             // NEW FUNCTION: Calculate shared interests to mention them in chat
@@ -494,15 +503,8 @@ io.on('connection', (socket) => {
         } else if (data.text.length > 4000) {
             return;
         }
-        const replyCandidate = data.replyTo;
-        const replyTo = replyCandidate && typeof replyCandidate === 'object' &&
-            typeof replyCandidate.text === 'string'
-            ? {
-                id: typeof replyCandidate.id === 'string' ? replyCandidate.id.slice(0, 80) : '',
-                sender: typeof replyCandidate.sender === 'string' ? replyCandidate.sender.slice(0, 40) : 'Reply',
-                text: replyCandidate.text.slice(0, 180)
-            }
-            : null;
+        const messageDetails = roomMessageDetails.get(roomId);
+        const replyTo = buildVerifiedReply(data.replyTo, messageDetails);
         const message = { id: randomUUID(), type: messageType, text: data.text, ...(replyTo ? { replyTo } : {}) };
         if (messageType === 'text') {
             const owners = roomMessageOwners.get(roomId) || new Map();
@@ -510,6 +512,9 @@ io.on('connection', (socket) => {
             while (owners.size > 200) owners.delete(owners.keys().next().value);
             roomMessageOwners.set(roomId, owners);
         }
+        const previewText = messageType === 'text' ? data.text
+            : messageType === 'image' ? '[Image]' : '[GIF]';
+        recordRoomMessageDetails(messageDetails, message, users[socket.id] || 'Stranger', previewText);
         socket.emit('receive-message', { ...message, sender: 'Me' });
         socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
 
@@ -539,15 +544,14 @@ io.on('connection', (socket) => {
         if (!mention) return;
         const userQuery = data.text.replace(mention[0], ' ').trim();
         const usage = roomAiUsage.get(roomId) || { count: 0, inFlight: false };
-        const sendAiNotice = (text) => io.to(roomId).emit('receive-message', {
-            id: randomUUID(), sender: 'Promptly ✨', type: 'text', text
-        });
+        const sendAiNotice = (text) => {
+            const message = { id: randomUUID(), sender: 'Promptly ✨', type: 'text', text };
+            recordRoomMessageDetails(roomMessageDetails.get(roomId), message, 'Promptly ✨', text);
+            io.to(roomId).emit('receive-message', message);
+        };
 
         if (!userQuery) {
-            io.to(roomId).emit('receive-message', {
-                id: randomUUID(), sender: 'Promptly ✨', type: 'text',
-                text: 'I’m here! Add a question after @ai and I’ll jump in.'
-            });
+            sendAiNotice('I’m here! Add a question after @ai and I’ll jump in.');
             return;
         }
         if (userQuery.length > AI_PROMPT_MAX_LENGTH) {
@@ -602,6 +606,7 @@ ${userQuery}`;
 
             if (rooms[socket.id] !== roomId) return;
             const reply = { id: randomUUID(), sender: 'Promptly ✨', type: 'text', text: aiResponse };
+            recordRoomMessageDetails(roomMessageDetails.get(roomId), reply, 'Promptly ✨', aiResponse);
             const latestHistory = roomHistory.get(roomId) || [];
             latestHistory.push({
                 sender: 'Promptly',
@@ -619,10 +624,7 @@ ${userQuery}`;
                     : (error.name === 'TimeoutError' || error.name === 'AbortError'
                         ? 'That AI response took too long. Your chat is still working — please try again.'
                         : 'I’m having trouble reaching Gemini right now. Your chat is still working — try again in a moment.');
-                io.to(roomId).emit('receive-message', {
-                    id: randomUUID(), sender: 'Promptly ✨', type: 'text',
-                    text: aiErrorMessage
-                });
+                sendAiNotice(aiErrorMessage);
             }
         } finally {
             usage.inFlight = false;
@@ -698,6 +700,7 @@ ${userQuery}`;
             roomImages.delete(roomId);
             roomAiUsage.delete(roomId);
             roomMessageOwners.delete(roomId);
+            roomMessageDetails.delete(roomId);
             roomReportInFlight.delete(roomId);
             console.log(`Moderation report ${result.rows[0].id} submitted.`);
         } catch (error) {
@@ -729,8 +732,8 @@ ${userQuery}`;
         const roomId = rooms[socket.id];
         if (!allowRateLimitedEvent(socket.data, 'lastReactionAt', 120)) return;
         if (!roomId || !data || typeof data.messageId !== 'string' ||
-            data.messageId.length > 100 || typeof data.emoji !== 'string' ||
-            !ALLOWED_REACTION_EMOJIS.has(data.emoji)) return;
+            data.messageId.length > 100 || !roomMessageDetails.get(roomId)?.has(data.messageId) ||
+            typeof data.emoji !== 'string' || !ALLOWED_REACTION_EMOJIS.has(data.emoji)) return;
 
         socket.to(roomId).emit('receive-reaction', {
             messageId: data.messageId,
@@ -816,6 +819,10 @@ ${userQuery}`;
         if (!allowRateLimitedEvent(socket.data, 'lastVoiceNoteAt', 2000)) return;
         if (roomId && data && isSafeAudioDataUrl(data.blob)) {
             const message = { id: randomUUID(), type: 'audio', text: data.blob };
+            recordRoomMessageDetails(
+                roomMessageDetails.get(roomId), message,
+                users[socket.id] || 'Stranger', '[Voice note]'
+            );
             socket.emit('receive-message', { ...message, sender: 'Me' });
             socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
         }
@@ -836,6 +843,7 @@ ${userQuery}`;
         roomImages.delete(roomId);
         roomAiUsage.delete(roomId);
         roomMessageOwners.delete(roomId);
+        roomMessageDetails.delete(roomId);
         reply({ ok: true });
     });
 
@@ -859,6 +867,7 @@ ${userQuery}`;
         if (roomId) roomImages.delete(roomId);
         if (roomId) roomAiUsage.delete(roomId);
         if (roomId) roomMessageOwners.delete(roomId);
+        roomMessageDetails.delete(roomId);
 
         // Remove from waiting queue if they were still looking for a partner
         waitingUsers = waitingUsers.filter(u => u.id !== socket.id);
