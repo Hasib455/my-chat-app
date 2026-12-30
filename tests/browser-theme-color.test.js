@@ -46,3 +46,9 @@ test('light and dark mode control is prominent and labelled for assistive techno
     assert.match(css, /\.theme-mode-toggle\s*\{[^}]*min-height:\s*44px/s);
     assert.match(client, /themeModeToggle\.setAttribute\('aria-label', nextModeLabel\)/);
 });
+
+
+test('wallpaper storage accepts browser canvas fallback image formats', () => {
+    const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
+    assert.match(client, /data:image\\\/(?:webp\|png\|jpeg)/);
+});
