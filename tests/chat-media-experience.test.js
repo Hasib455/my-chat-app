@@ -146,7 +146,7 @@ test('pasting copied images into the composer sends them through the existing im
     assert.match(client, /clipboard\.items \|\| \[\]/);
     assert.match(client, /item\.kind === 'file'/);
     assert.match(client, /imageItem\?\.getAsFile\(\)/);
-    assert.match(client, /event\.preventDefault\(\);\s*sendImageFile\(file\)/);
+    assert.match(client, /event\.preventDefault\(\);[\s\S]*?if \(file\) sendImageFile\(file\)/);
     assert.match(client, /socket\.emit\('send-message', \{ type: 'image', text: reader\.result \}\)/);
     assert.match(client, /Preserve ordinary text paste|Keep ordinary text paste untouched/);
 });
