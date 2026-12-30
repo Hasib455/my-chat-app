@@ -12,7 +12,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="style.css?v=promptly-chat-experience-1">
+    <link rel="stylesheet" href="style.css?v=promptly-wallpaper-actions-2">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Open appearance settings" title="Appearance">✦</button>
@@ -154,7 +154,10 @@
     <dialog id="image-viewer-dialog" class="image-viewer-dialog" aria-label="Full-screen image viewer">
         <button type="button" class="image-viewer-close" data-close-dialog="image-viewer-dialog" aria-label="Close image viewer">×</button>
         <img id="image-viewer-content" alt="Shared image">
-        <div class="image-viewer-actions"><button id="image-viewer-download" type="button">↓ Download</button><button id="image-viewer-copy" type="button">Copy</button></div>
+        <div class="image-viewer-actions">
+            <button id="image-viewer-download" type="button" aria-label="Download image" title="Download image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"></path></svg></button>
+            <button id="image-viewer-copy" type="button" aria-label="Copy image" title="Copy image"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button>
+        </div>
     </dialog>
 
     <dialog id="emoji-picker-dialog" class="promptly-dialog emoji-picker-dialog" aria-labelledby="emoji-picker-title">
@@ -220,6 +223,6 @@
 
     <script src="/socket.io/socket.io.js"></script>
     <script src="rtc-signaling.js?v=1"></script>
-    <script src="client.js?v=promptly-chat-experience-1"></script>
+    <script src="client.js?v=promptly-wallpaper-actions-2"></script>
 </body>
 </html>
