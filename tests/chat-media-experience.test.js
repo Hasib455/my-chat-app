@@ -202,7 +202,8 @@ test('header actions stay above chat content, animate smoothly and import copied
 test('wide portrait wallpapers use a blurred full-bleed colour field behind the sharp contained image', () => {
     const css = read('public/style.css');
     const js = read('public/client.js');
-    assert.match(css, /#wallpaper-backdrop[\\s\\S]*?background-size:\\s*cover/);
+    const backdropRule = css.slice(css.lastIndexOf('#chat-container.has-wallpaper > #wallpaper-backdrop'));
+    assert.ok(backdropRule.includes('background-size: cover'));
     assert.match(js, /window\.addEventListener\('pagehide', notifySessionClosing\)/);
     assert.match(js, /window\.addEventListener\('beforeunload', notifySessionClosing\)/);
 });
