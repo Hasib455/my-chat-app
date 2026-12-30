@@ -75,47 +75,78 @@ window.onblur = () => {
 };
 
 /**
- * 2. REACTION SYSTEM (Floating Menu)
+ * 2. REACTION SYSTEM
+ * A message is only reacted to through its smiley button or a deliberate long-press.
  */
-function showReactionMenu(e, msgElement) {
-    e.stopPropagation();
-    document.querySelectorAll('.reaction-menu').forEach(menu => menu.remove());
+function sendReaction(msgElement, emoji) {
+    if (!msgElement?.isConnected || typeof emoji !== 'string') return;
+    applyReaction(msgElement, emoji, false);
+    socket.emit('send-reaction', { emoji, messageId: msgElement.id });
+}
+
+function showReactionMenu(event, msgElement) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    if (!msgElement?.isConnected) return;
+    document.querySelectorAll('.reaction-menu').forEach((menu) => menu.remove());
 
     const menu = document.createElement('div');
     menu.className = 'reaction-menu';
     menu.setAttribute('role', 'group');
     menu.setAttribute('aria-label', 'React to message');
-    const reactionEmojis = ['❤️', '🔥', '😂', '👍', '✨', '😮'];
+    const reactionEmojis = ['❤️', '🔥', '😂', '👍', '🥹', '✨'];
 
-    reactionEmojis.forEach(emoji => {
+    reactionEmojis.forEach((emoji) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'reaction-option';
         button.textContent = emoji;
-        button.setAttribute('aria-label', `React with ${emoji}`);
-        button.onclick = (ev) => {
-            ev.stopPropagation();
-            applyReaction(msgElement, emoji, false);
-            socket.emit('send-reaction', { emoji, messageId: msgElement.id });
+        button.setAttribute('aria-label', 'React with ' + emoji);
+        button.onclick = (clickEvent) => {
+            clickEvent.stopPropagation();
+            sendReaction(msgElement, emoji);
             menu.remove();
         };
         menu.appendChild(button);
     });
 
+    const moreButton = document.createElement('button');
+    moreButton.type = 'button';
+    moreButton.className = 'reaction-option reaction-more-option';
+    moreButton.textContent = '+';
+    moreButton.setAttribute('aria-label', 'More emoji reactions');
+    moreButton.title = 'Choose any emoji';
+    moreButton.onclick = (clickEvent) => {
+        clickEvent.stopPropagation();
+        menu.remove();
+        openEmojiPicker('reaction', msgElement);
+    };
+    menu.appendChild(moreButton);
+
     document.body.appendChild(menu);
     const rect = msgElement.getBoundingClientRect();
-    const menuWidth = menu.offsetWidth;
-    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - menuWidth / 2, window.innerWidth - menuWidth - 8));
-    menu.style.left = `${left}px`;
-    menu.style.top = `${Math.max(8, rect.top - menu.offsetHeight - 10)}px`;
+    const menuRect = menu.getBoundingClientRect();
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - menuRect.width / 2, window.innerWidth - menuRect.width - 8));
+    const above = rect.top - menuRect.height - 10;
+    menu.style.left = left + 'px';
+    menu.style.top = Math.max(8, above >= 8 ? above : Math.min(rect.bottom + 10, window.innerHeight - menuRect.height - 8)) + 'px';
 
-    const closeHandler = (event) => {
-        if (!menu.contains(event.target)) {
+    const closeHandler = (pointerEvent) => {
+        if (!menu.contains(pointerEvent.target)) {
             menu.remove();
             window.removeEventListener('pointerdown', closeHandler);
         }
     };
+    const keyHandler = (keyEvent) => {
+        if (keyEvent.key === 'Escape') {
+            menu.remove();
+            window.removeEventListener('pointerdown', closeHandler);
+            document.removeEventListener('keydown', keyHandler);
+        }
+    };
     setTimeout(() => window.addEventListener('pointerdown', closeHandler), 0);
+    document.addEventListener('keydown', keyHandler);
+    menu.addEventListener('remove', () => document.removeEventListener('keydown', keyHandler), { once: true });
 }
 
 function applyReaction(el, emoji, fromPartner) {
@@ -129,13 +160,14 @@ function applyReaction(el, emoji, fromPartner) {
     }
 
     const reactorClass = fromPartner ? 'res-partner' : 'res-me';
-    let badge = container.querySelector(`.${reactorClass}`);
+    let badge = container.querySelector('.' + reactorClass);
     if (!badge) {
         badge = document.createElement('span');
-        badge.className = `reaction-badge ${reactorClass}`;
+        badge.className = 'reaction-badge ' + reactorClass;
         container.appendChild(badge);
     }
     badge.textContent = emoji;
+    badge.setAttribute('aria-label', (fromPartner ? 'Their' : 'Your') + ' reaction: ' + emoji);
 }
 
 /** Render a small, safe Markdown subset. Raw HTML is never interpreted. */
