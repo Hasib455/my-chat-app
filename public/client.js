@@ -1382,8 +1382,9 @@ stickerSendButton.onclick = () => {
     lastImageUploadAt = Date.now();
     socket.emit('send-message', { type: 'image', text: stickerDataUrl });
     imageUploadInFlight = false;
-    stickerDialog.close();
     stickerDataUrl = '';
+    invalidateStickerPreview();
+    stickerDialog.close();
 };
 
 window.onload = () => {
