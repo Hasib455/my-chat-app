@@ -197,6 +197,7 @@ let users = {};
 const roomHistory = new Map();
 const roomImages = new Map();
 const roomMessageOwners = new Map();
+const roomMessageDetails = new Map();
 const roomAiUsage = new Map();
 const roomReportInFlight = new Set();
 const callRegistry = new CallRegistry(30_000);
@@ -428,6 +429,7 @@ io.on('connection', (socket) => {
             roomHistory.set(roomId, []);
             roomImages.set(roomId, []);
             roomMessageOwners.set(roomId, new Map());
+            roomMessageDetails.set(roomId, new Map());
             roomAiUsage.set(roomId, { count: 0, inFlight: false, bypassEnabled: false });
 
             // NEW FUNCTION: Calculate shared interests to mention them in chat
@@ -495,20 +497,31 @@ io.on('connection', (socket) => {
             return;
         }
         const replyCandidate = data.replyTo;
-        const replyTo = replyCandidate && typeof replyCandidate === 'object' &&
-            typeof replyCandidate.text === 'string'
-            ? {
-                id: typeof replyCandidate.id === 'string' ? replyCandidate.id.slice(0, 80) : '',
-                sender: typeof replyCandidate.sender === 'string' ? replyCandidate.sender.slice(0, 40) : 'Reply',
-                text: replyCandidate.text.slice(0, 180)
-            }
+        const messageDetails = roomMessageDetails.get(roomId) || new Map();
+        const referencedMessage = replyCandidate && typeof replyCandidate === 'object' &&
+            typeof replyCandidate.id === 'string'
+            ? messageDetails.get(replyCandidate.id)
             : null;
+        // Never trust quoted sender/text supplied by the browser. Rebuild the
+        // preview from a real message previously recorded in this room.
+        const replyTo = referencedMessage ? {
+            id: replyCandidate.id,
+            sender: referencedMessage.sender,
+            text: referencedMessage.text.slice(0, 180)
+        } : null;
         const message = { id: randomUUID(), type: messageType, text: data.text, ...(replyTo ? { replyTo } : {}) };
         if (messageType === 'text') {
             const owners = roomMessageOwners.get(roomId) || new Map();
             owners.set(message.id, socket.id);
             while (owners.size > 200) owners.delete(owners.keys().next().value);
             roomMessageOwners.set(roomId, owners);
+
+            messageDetails.set(message.id, {
+                sender: users[socket.id] || 'Stranger',
+                text: data.text.slice(0, 4000)
+            });
+            while (messageDetails.size > 200) messageDetails.delete(messageDetails.keys().next().value);
+            roomMessageDetails.set(roomId, messageDetails);
         }
         socket.emit('receive-message', { ...message, sender: 'Me' });
         socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
@@ -698,6 +711,7 @@ ${userQuery}`;
             roomImages.delete(roomId);
             roomAiUsage.delete(roomId);
             roomMessageOwners.delete(roomId);
+            roomMessageDetails.delete(roomId);
             roomReportInFlight.delete(roomId);
             console.log(`Moderation report ${result.rows[0].id} submitted.`);
         } catch (error) {
@@ -859,6 +873,7 @@ ${userQuery}`;
         if (roomId) roomImages.delete(roomId);
         if (roomId) roomAiUsage.delete(roomId);
         if (roomId) roomMessageOwners.delete(roomId);
+        roomMessageDetails.delete(roomId);
 
         // Remove from waiting queue if they were still looking for a partner
         waitingUsers = waitingUsers.filter(u => u.id !== socket.id);
