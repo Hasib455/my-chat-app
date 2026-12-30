@@ -1635,7 +1635,7 @@ function applyMessageBubbleColor(hex) {
 function applyWallpaper(dataUrl) {
     const chatSurface = document.getElementById('chat-container');
     if (!chatSurface) return;
-    if (typeof dataUrl !== 'string' || !/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 3_600_000) {
+    if (typeof dataUrl !== 'string' || !/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 1_800_000) {
         chatSurface.classList.remove('has-wallpaper');
         chatSurface.style.removeProperty('--user-wallpaper');
         return;
@@ -1713,7 +1713,7 @@ wallpaperInput.onchange = (event) => {
                 const reader = new FileReader();
                 reader.onload = () => {
                     const dataUrl = reader.result;
-                    if (typeof dataUrl !== 'string' || dataUrl.length > 3_600_000) {
+                    if (typeof dataUrl !== 'string' || dataUrl.length > 1_800_000) {
                         wallpaperStatus.textContent = 'That image is too detailed to store here. Try a smaller image.';
                         return;
                     }
@@ -1727,7 +1727,7 @@ wallpaperInput.onchange = (event) => {
                 };
                 reader.onerror = () => { wallpaperStatus.textContent = 'Could not prepare that image. Please try another.'; };
                 reader.readAsDataURL(blob);
-            }, 'image/webp', 0.9);
+            }, 'image/webp', 0.88);
         } catch (error) {
             URL.revokeObjectURL(objectUrl);
             wallpaperStatus.textContent = error.message || 'Could not process that image.';
