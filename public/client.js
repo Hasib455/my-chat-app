@@ -401,9 +401,11 @@ const imageViewerContent = document.getElementById('image-viewer-content');
 
 function openImageViewer(src, alt = 'Shared image') {
     if (typeof src !== 'string' || !src) return;
+    imageViewerContent.crossOrigin = 'anonymous';
     imageViewerContent.src = src;
     imageViewerContent.alt = alt;
     imageViewerDialog.dataset.source = src;
+    document.getElementById('image-viewer-status').textContent = '';
     if (!imageViewerDialog.open) imageViewerDialog.showModal();
 }
 
@@ -433,53 +435,53 @@ document.getElementById('image-viewer-download').onclick = async () => {
         } else window.open(src, '_blank', 'noopener,noreferrer');
     }
 };
-async function imageSourceToPngBlob(src) {
-    const response = await fetch(src, { mode: 'cors', credentials: 'omit' });
-    if (!response.ok) throw new Error('Image could not be loaded for copying.');
-    const sourceBlob = await response.blob();
-    const objectUrl = URL.createObjectURL(sourceBlob);
-    try {
-        const image = new Image();
-        image.src = objectUrl;
-        if (typeof image.decode === 'function') await image.decode();
-        else await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error('Image decoding failed.')); });
-        const canvas = document.createElement('canvas');
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Image copy is unavailable.');
-        context.drawImage(image, 0, 0);
-        return await new Promise((resolve, reject) => {
-            canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Image conversion failed.')), 'image/png');
-        });
-    } finally { URL.revokeObjectURL(objectUrl); }
-}
-document.getElementById('image-viewer-copy').onclick = async () => {
-    const src = imageViewerDialog.dataset.source;
-    if (!src) return;
-    const copyButton = document.getElementById('image-viewer-copy');
-    const originalTitle = 'Copy image';
-    try {
-        if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error('Image clipboard is not supported in this browser.');
-        // Begin the clipboard write during the original tap; ClipboardItem accepts a Blob promise.
-        const pngBlobPromise = imageSourceToPngBlob(src);
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlobPromise })]);
-        copyButton.title = 'Image copied';
-        copyButton.setAttribute('aria-label', 'Image copied');
-    } catch {
-        try {
-            await navigator.clipboard.writeText(src);
-            copyButton.title = 'Image link copied (image paste is not supported here)';
-            copyButton.setAttribute('aria-label', 'Image link copied');
-        } catch {
-            copyButton.title = 'Use Download to save this image';
-            copyButton.setAttribute('aria-label', 'Image copy unavailable; use download');
+function imageElementToPngBlob(imageElement) {
+    return new Promise((resolve, reject) => {
+        if (!imageElement?.complete || !imageElement.naturalWidth || !imageElement.naturalHeight) {
+            reject(new Error('Wait for the image to finish loading, then try again.'));
+            return;
         }
+        const canvas = document.createElement('canvas');
+        canvas.width = imageElement.naturalWidth;
+        canvas.height = imageElement.naturalHeight;
+        const context = canvas.getContext('2d');
+        if (!context) { reject(new Error('Image copying is unavailable in this browser.')); return; }
+        try {
+            context.drawImage(imageElement, 0, 0);
+            canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('The image could not be prepared for copying.')), 'image/png');
+        } catch {
+            reject(new Error('This image cannot be copied by the browser. Try Download instead.'));
+        }
+    });
+}
+document.getElementById('image-viewer-copy').onclick = () => {
+    const status = document.getElementById('image-viewer-status');
+    const copyButton = document.getElementById('image-viewer-copy');
+    status.textContent = '';
+    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+        status.textContent = 'This browser does not support copying images. Use Download instead.';
+        return;
     }
-    setTimeout(() => {
-        copyButton.title = originalTitle;
-        copyButton.setAttribute('aria-label', originalTitle);
-    }, 1800);
+    try {
+        // Keep clipboard.write inside the original tap. Safari requires the
+        // asynchronous PNG conversion to be a Promise inside ClipboardItem.
+        const pngBlobPromise = imageElementToPngBlob(imageViewerContent);
+        const item = new ClipboardItem({ 'image/png': pngBlobPromise });
+        const writePromise = navigator.clipboard.write([item]);
+        status.textContent = 'Copying image…';
+        writePromise.then(() => {
+            status.textContent = 'Image copied. You can paste it now.';
+            copyButton.title = 'Image copied';
+        }).catch((error) => {
+            status.textContent = error?.name === 'NotAllowedError'
+                ? 'Allow clipboard access for Promptly, then try again. Use Download if needed.'
+                : 'Could not copy this image in your browser. Use Download instead.';
+            console.warn('Promptly image clipboard write failed:', error?.name || 'unknown');
+        });
+    } catch (error) {
+        status.textContent = 'Could not start image copying. Use Download instead.';
+        console.warn('Promptly image clipboard setup failed:', error?.name || 'unknown');
+    }
 };
 
 function addMessage(data) {
@@ -1236,19 +1238,29 @@ document.getElementById('save-btn').onclick = () => {
     URL.revokeObjectURL(url);
 };
 
+function returnToSetup() {
+    try { endCall(false); } catch { /* No active call to clean up. */ }
+    closeActiveReactionMenu?.();
+    clearReplyTarget();
+    chatContainer.style.display = 'none';
+    setupDiv.style.display = 'flex';
+    messagesDiv.replaceChildren();
+    chatHistory = [];
+    chatHistoryTrimmed = false;
+    msgInput.value = '';
+    document.getElementById('leave-btn').disabled = false;
+    document.getElementById('leave-btn').setAttribute('aria-label', 'Leave chat');
+    startBtn.disabled = false;
+    startBtn.innerHTML = 'Find a stranger <span aria-hidden="true">→</span>';
+    document.title = 'Promptly';
+    unreadCount = 0;
+}
 document.getElementById('leave-btn').onclick = () => {
     const leaveButton = document.getElementById('leave-btn');
     leaveButton.disabled = true;
     leaveButton.setAttribute('aria-label', 'Leaving chat');
-    if (!socket.connected) { location.reload(); return; }
-    let finished = false;
-    const finishLeaving = () => {
-        if (finished) return;
-        finished = true;
-        location.reload();
-    };
-    socket.emit('leave-chat', () => finishLeaving());
-    setTimeout(finishLeaving, 700);
+    if (socket.connected) socket.emit('leave-chat');
+    returnToSetup();
 };
 
 const reportDialog = document.getElementById('report-dialog');
@@ -1564,11 +1576,11 @@ socket.on('connect_error', () => {
 });
 
 socket.on('partner-left', () => {
-    location.reload();
+    returnToSetup();
 });
 
 socket.on('report-chat-ended', () => {
-    location.reload();
+    returnToSetup();
 });
 
 socket.on('call-request', (data) => {
@@ -1775,6 +1787,22 @@ applyThemeMode(localStorage.getItem('Promptly-theme'));
 applyPalette(localStorage.getItem('Promptly-palette') || 'atelier');
 applyMessageBubbleColor(localStorage.getItem('Promptly-bubble-color') || '');
 restoreSavedWallpaper();
+
+const layoutToggle = document.getElementById('layout-toggle');
+function applyChatLayout(mode) {
+    const phoneLayout = mode === 'phone';
+    chatContainer.classList.toggle('is-phone-layout', phoneLayout);
+    layoutToggle.setAttribute('aria-pressed', String(phoneLayout));
+    layoutToggle.title = phoneLayout ? 'Switch to wide desktop layout' : 'Switch to phone layout';
+    layoutToggle.setAttribute('aria-label', layoutToggle.title);
+    layoutToggle.querySelector('span').textContent = phoneLayout ? 'Wide view' : 'Phone view';
+}
+applyChatLayout(localStorage.getItem('Promptly-chat-layout') || 'wide');
+layoutToggle.onclick = () => {
+    const nextMode = chatContainer.classList.contains('is-phone-layout') ? 'wide' : 'phone';
+    localStorage.setItem('Promptly-chat-layout', nextMode);
+    applyChatLayout(nextMode);
+};
 
 themeToggle.onclick = () => appearanceDialog.showModal();
 themeModeToggle.onclick = () => applyThemeMode(
