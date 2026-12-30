@@ -435,7 +435,16 @@ io.on('connection', (socket) => {
         } else if (data.text.length > 4000) {
             return;
         }
-        const message = { id: randomUUID(), type: messageType, text: data.text };
+        const replyCandidate = data.replyTo;
+        const replyTo = replyCandidate && typeof replyCandidate === 'object' &&
+            typeof replyCandidate.text === 'string'
+            ? {
+                id: typeof replyCandidate.id === 'string' ? replyCandidate.id.slice(0, 80) : '',
+                sender: typeof replyCandidate.sender === 'string' ? replyCandidate.sender.slice(0, 40) : 'Reply',
+                text: replyCandidate.text.slice(0, 180)
+            }
+            : null;
+        const message = { id: randomUUID(), type: messageType, text: data.text, ...(replyTo ? { replyTo } : {}) };
         socket.emit('receive-message', { ...message, sender: 'Me' });
         socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
 
