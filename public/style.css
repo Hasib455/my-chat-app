@@ -1219,3 +1219,27 @@ body.has-wallpaper #messages { background: transparent; }
 [data-theme="light"] .msg.stranger {
     background: linear-gradient(145deg,rgba(255,255,255,.84),rgba(255,255,255,.62));
 }
+
+/* Native-feeling quoted reply preview and in-message context. */
+.reply-preview {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin: 0 16px 0; padding: 9px 12px;
+    border: 1px solid var(--line); border-left: 3px solid var(--accent);
+    border-radius: 12px 12px 0 0; background: var(--panel-soft);
+}
+.reply-preview[hidden] { display: none !important; }
+.reply-preview-copy { min-width: 0; display: grid; gap: 2px; }
+.reply-preview-copy > span { color: var(--accent); font-size: .58rem; font-weight: 800; letter-spacing: .14em; }
+.reply-preview-copy strong { font-size: .76rem; }
+.reply-preview-copy p { margin: 0; overflow: hidden; color: var(--muted); font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
+#reply-preview-cancel {
+    flex: 0 0 30px; width: 30px; height: 30px; border: 0; border-radius: 50%;
+    color: var(--muted); background: var(--panel-hover); font-size: 1.2rem; cursor: pointer;
+}
+.message-reply-quote {
+    display: grid; gap: 2px; margin: 0 0 8px; padding: 7px 10px;
+    border-left: 3px solid var(--accent); border-radius: 0 9px 9px 0;
+    background: rgba(0,0,0,.12); font-size: .76rem;
+}
+.message-reply-quote strong { color: var(--accent); font-size: .68rem; }
+.message-reply-quote span { overflow: hidden; opacity: .84; text-overflow: ellipsis; white-space: nowrap; }
