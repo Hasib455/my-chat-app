@@ -942,7 +942,8 @@ html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glo
     border: 0; border-radius: 11px; color: var(--text); background: transparent;
     font: 600 .72rem 'DM Sans',sans-serif; cursor: pointer;
 }
-.message-action-item span:first-child { color: var(--accent); font-size: 1.15rem; line-height: 1; }
+.message-action-item span:first-child { display: grid; place-items: center; color: var(--accent); font-size: 1.15rem; line-height: 1; }
+.message-action-item svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .message-action-item:hover, .message-action-item:focus-visible { background: var(--panel-hover); outline: none; }
 .reaction-menu { max-width: calc(100vw - 16px); flex-wrap: wrap; border-radius: 20px; }
 .reaction-more-option { color: var(--accent); background: var(--panel-hover); font-size: 1.55rem; font-weight: 500; }
