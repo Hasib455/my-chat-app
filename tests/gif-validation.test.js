@@ -29,5 +29,5 @@ test('browser GIF validator accepts GIPHY media hosts and rejects unsafe URLs', 
     assert.equal(validate('https://example.com/giphy.gif'), false);
     assert.equal(validate('https://media.giphy.com/a.png'), false);
     const indexSource = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-    assert.match(indexSource, /client\.js\?v=promptly-gif-validation-2/);
+    assert.match(indexSource, /client\.js\?v=promptly-mobile-ux-1/);
 });
