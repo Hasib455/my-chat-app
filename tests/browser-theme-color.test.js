@@ -18,3 +18,12 @@ test('browser chrome theme color follows the selected palette and light/dark mod
     assert.match(client, /function syncBrowserThemeColor\(\)/);
     assert.match(html, /name="theme-color" content="#090a0d"/);
 });
+
+
+test('mobile appearance controls do not overlap chat actions or each other', () => {
+    const css = fs.readFileSync(path.join(publicDir, 'style.css'), 'utf8');
+    assert.match(css, /@media\s*\(max-width:\s*600px\)[\s\S]*?#chat-header\s*\{[^}]*padding-right:\s*62px/s);
+    assert.match(css, /\.wallpaper-actions\s*\{[^}]*flex-direction:\s*column/s);
+    assert.match(css, /\.wallpaper-actions \.quiet-action\s*\{[^}]*min-height:\s*42px/s);
+    assert.match(css, /@media\s*\(max-width:\s*380px\)[\s\S]*?#chat-header\s*\{[^}]*padding-right:\s*58px/s);
+});
