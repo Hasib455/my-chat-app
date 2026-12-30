@@ -70,6 +70,8 @@ test('wallpapers show through the chat shell and message glass colours persist l
     const html = read('public/index.html');
     const css = read('public/style.css');
     assert.match(css, /#chat-container\.has-wallpaper\s*\{/);
+    assert.match(client, /function deriveWallpaperAccent\(imageUrl\)/);
+    assert.match(css, /--wallpaper-accent-rgb/);
     assert.match(css, /#chat-container\.has-wallpaper #messages\s*\{\s*background:\s*transparent/);
     assert.doesNotMatch(css, /body\.has-wallpaper/);
     assert.match(css, /background-size:\s*100% 100%, cover/);
@@ -103,8 +105,8 @@ test('mobile wallpaper storage, seen receipts and room exit are resilient', () =
     assert.doesNotMatch(client, /alert\("The stranger has disconnected\."\)/);
     assert.match(css, /right:\s*-7px;\s*bottom:\s*-7px/);
     assert.match(css, /\.image-viewer-actions\s*\{[^}]*top:\s*max\(14px/s);
-    assert.match(html, /style\.css\?v=promptly-safe-image-import-3/);
-    assert.match(html, /client\.js\?v=promptly-safe-image-import-3/);
+    assert.match(html, /style\.css\?v=promptly-header-popover-accent-1/);
+    assert.match(html, /client\.js\?v=promptly-header-popover-accent-1/);
     assert.match(html, /<button id="leave-btn"[^>]*><svg/);
 });
 
@@ -129,6 +131,7 @@ test('desktop chat layout is user-selectable and chat exit is immediate', () => 
     assert.match(client, /Promptly-chat-layout/);
     assert.match(client, /applyChatLayout\(localStorage\.getItem\('Promptly-chat-layout'\) \|\| 'wide'\)/);
     assert.match(css, /#chat-container\.is-phone-layout/);
+    assert.match(css, /#chat-container\.is-phone-layout \.msg:has\(\.message-image-open\)[\s\S]*?padding:0!important/);
     assert.match(css, /width: min\(calc\(100% - 36px\), 1120px\)/);
     assert.match(css, /width: min\(calc\(100% - 36px\), 440px\)/);
     assert.match(client, /function returnToSetup\(\)/);
@@ -157,10 +160,10 @@ test('desktop layout is constrained to a 16:9 canvas and header utilities are gr
     assert.match(css, /#chat-container:not\(\.is-phone-layout\)[\s\S]*?aspect-ratio:\s*16\s*\/\s*9/);
     assert.match(css, /#messages\s*\{\s*padding:\s*22px 18px 30px/);
     assert.match(css, /\.msg:has\(\.message-image-open\)\s*\{\s*padding:\s*3px 3px 5px/);
-    assert.match(html, /<details id="header-tools">[\s\S]*?id="save-btn"[\s\S]*?id="call-btn"[\s\S]*?id="report-btn"[\s\S]*?<\/details>/);
+    assert.match(html, /id="header-tools-menu"[^>]*popover="auto"[\s\S]*?id="save-btn"[\s\S]*?id="call-btn"[\s\S]*?id="report-btn"/);
     assert.match(html, /id="leave-btn"/);
-    assert.match(html, /client\.js\?v=promptly-safe-image-import-3/);
-    assert.match(html, /style\.css\?v=promptly-safe-image-import-3/);
+    assert.match(html, /client\.js\?v=promptly-header-popover-accent-1/);
+    assert.match(html, /style\.css\?v=promptly-header-popover-accent-1/);
 });
 
 
@@ -175,10 +178,11 @@ test('header actions stay above chat content, animate smoothly and import copied
     assert.match(client, /fetch\('\/api\/import-image'/);
     assert.match(client, /sendImageFile\(file\)/);
     assert.match(css, /#chat-header\s*\{[^}]*z-index:\s*20/s);
-    assert.match(css, /#header-tools\s*\{[^}]*z-index:\s*30/s);
-    assert.match(css, /#header-tools\[open\] \.header-tools-menu\s*\{[^}]*pointer-events:\s*auto/s);
-    assert.match(css, /backdrop-filter:\s*blur\(34px\)/);
-    assert.match(css, /transition:\s*opacity \.18s ease, transform \.22s/);
-    assert.match(html, /client\.js\?v=promptly-safe-image-import-3/);
-    assert.match(html, /style\.css\?v=promptly-safe-image-import-3/);
+    assert.match(html, /id="header-tools-toggle"/);
+    assert.match(client, /headerToolsMenu\.showPopover\(\)/);
+    assert.match(client, /headerToolsMenu\.hidePopover\(\)/);
+    assert.match(css, /blur\(36px\) saturate\(165%\)/);
+    assert.match(css, /transition:opacity \.18s ease,transform \.22s/);
+    assert.match(html, /client\.js\?v=promptly-header-popover-accent-1/);
+    assert.match(html, /style\.css\?v=promptly-header-popover-accent-1/);
 });
