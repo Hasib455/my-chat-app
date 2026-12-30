@@ -15,15 +15,38 @@ test('image URL import only permits HTTPS URLs from approved image hosts', () =>
     assert.equal(isAllowedImageImportUrl('x'.repeat(2049)), false);
 });
 
-test('image import checks response MIME type and returns bounded image bytes', async () => {
-    const payload = Buffer.from([1, 2, 3, 4]);
-    const fetchImpl = async () => new Response(payload, {
-        status: 200,
-        headers: { 'content-type': 'image/jpeg', 'content-length': String(payload.length) }
-    });
-    const result = await fetchAllowedImageImport('https://preview.redd.it/photo.jpg', fetchImpl);
-    assert.equal(result.contentType, 'image/jpeg');
-    assert.deepEqual(result.body, payload);
+test('image import verifies file signatures for every supported image format', async () => {
+    const fixtures = [
+        ['image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+        ['image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0xd9])],
+        ['image/gif', Buffer.from('GIF89a')],
+        ['image/webp', Buffer.from('RIFF0000WEBP')]
+    ];
+    for (const [contentType, payload] of fixtures) {
+        const extension = contentType.split('/')[1];
+        const fetchImpl = async () => new Response(payload, {
+            status: 200,
+            headers: { 'content-type': contentType, 'content-length': String(payload.length) }
+        });
+        const result = await fetchAllowedImageImport('https://preview.redd.it/photo.' + extension, fetchImpl);
+        assert.equal(result.contentType, contentType);
+        assert.deepEqual(result.body, payload);
+    }
+});
+
+test('image import rejects bytes that do not match the declared image MIME type', async () => {
+    await assert.rejects(
+        fetchAllowedImageImport('https://preview.redd.it/photo.jpg', async () => new Response('not really a jpeg', {
+            headers: { 'content-type': 'image/jpeg' }
+        })),
+        (error) => error.code === 'UNSUPPORTED_IMAGE'
+    );
+    await assert.rejects(
+        fetchAllowedImageImport('https://preview.redd.it/photo.webp', async () => new Response(Buffer.from('RIFF0000WAVE'), {
+            headers: { 'content-type': 'image/webp' }
+        })),
+        (error) => error.code === 'UNSUPPORTED_IMAGE'
+    );
 });
 
 test('image import rejects unsupported MIME types and oversized payloads', async () => {
