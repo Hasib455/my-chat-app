@@ -50,5 +50,5 @@ test('light and dark mode control is prominent and labelled for assistive techno
 
 test('wallpaper storage accepts browser canvas fallback image formats', () => {
     const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
-    assert.ok(client.includes('data:image\\\\/'));
+    assert.ok(client.includes('(?:webp|png|jpeg)'));
 });
