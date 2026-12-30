@@ -416,18 +416,33 @@ document.getElementById('image-viewer-download').onclick = async () => {
 document.getElementById('image-viewer-copy').onclick = async () => {
     const src = imageViewerDialog.dataset.source;
     if (!src) return;
+    const copyButton = document.getElementById('image-viewer-copy');
     try {
         if (src.startsWith('data:image/') && navigator.clipboard?.write && window.ClipboardItem) {
-            const blob = await (await fetch(src)).blob();
-            await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-        } else await navigator.clipboard.writeText(src);
-        document.getElementById('image-viewer-copy').textContent = 'Copied';
-        setTimeout(() => { document.getElementById('image-viewer-copy').textContent = 'Copy'; }, 1400);
-    } catch {
-        try {
+            const image = new Image();
+            const pngBlob = await new Promise((resolve, reject) => {
+                image.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = image.naturalWidth;
+                    canvas.height = image.naturalHeight;
+                    const context = canvas.getContext('2d');
+                    if (!context) { reject(new Error('Image copy unavailable')); return; }
+                    context.drawImage(image, 0, 0);
+                    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Image copy unavailable')), 'image/png');
+                };
+                image.onerror = () => reject(new Error('Image copy unavailable'));
+                image.src = src;
+            });
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+            copyButton.textContent = 'Image copied';
+        } else {
             await navigator.clipboard.writeText(src);
-            document.getElementById('image-viewer-copy').textContent = 'Link copied';
-        } catch { document.getElementById('image-viewer-copy').textContent = 'Copy unavailable'; }
+            copyButton.textContent = 'Link copied';
+        }
+        setTimeout(() => { copyButton.textContent = 'Copy'; }, 1600);
+    } catch {
+        copyButton.textContent = 'Use Download';
+        setTimeout(() => { copyButton.textContent = 'Copy'; }, 1800);
     }
 };
 
