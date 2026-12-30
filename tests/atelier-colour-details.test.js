@@ -17,7 +17,8 @@ test('personal studio exposes curated palettes and keeps custom wallpapers local
     for (const palette of ['atelier', 'midnight', 'aurora', 'rose', 'forest']) {
         assert.match(html, new RegExp('data-palette-choice="' + palette + '"'));
     }
-    assert.match(client, /localStorage\.setItem\('Promptly-wallpaper'/);
+    assert.match(client, /saveWallpaperBlob\(blob\)/);
+    assert.match(client, /indexedDB\.open\('PromptlyLocalMedia', 1\)/);
     assert.match(client, /localStorage\.setItem\('Promptly-palette'/);
     assert.match(css, /#chat-container\.has-wallpaper/);
     assert.match(html, /style\.css\?v=promptly-mobile-read-receipts-1/);
