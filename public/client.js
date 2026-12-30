@@ -401,8 +401,8 @@ const imageViewerContent = document.getElementById('image-viewer-content');
 
 function openImageViewer(src, alt = 'Shared image') {
     if (typeof src !== 'string' || !src) return;
-    if (/^https:\/\//i.test(src)) imageViewerContent.crossOrigin = 'anonymous';
-    else imageViewerContent.removeAttribute('crossorigin');
+    // Keep remote GIFs displayable even when their host does not grant canvas CORS access.
+    imageViewerContent.removeAttribute('crossorigin');
     imageViewerContent.src = src;
     imageViewerContent.alt = alt;
     imageViewerDialog.dataset.source = src;
