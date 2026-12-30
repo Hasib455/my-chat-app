@@ -18,7 +18,7 @@ test('moderation schema stores reports and enforces evidence retention rules', a
         { sender: 'Test stranger', dataUrl: 'data:image/png;base64,aGVsbG8=', createdAt: new Date().toISOString() }
     ];
     const pending = await pool.query(
-        'INSERT INTO moderation_reports (reporter_name, reported_name, reason, transcript, images) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb) RETURNING id, status, delete_after, transcript, images',
+        "INSERT INTO moderation_reports (reporter_name, reported_name, reason, transcript, images, delete_after) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, NOW() + INTERVAL '30 days') RETURNING id, status, delete_after > NOW() AS retained, delete_after <= NOW() + INTERVAL '30 days' AS within_retention, transcript, images",
         ['Test reporter', 'Test stranger', 'harassment', JSON.stringify(transcript), JSON.stringify(images)]
     );
     const pendingId = pending.rows[0].id;
@@ -27,11 +27,18 @@ test('moderation schema stores reports and enforces evidence retention rules', a
         ['Second reporter', 'Second stranger', 'spam']
     );
     const keepPendingId = keepPending.rows[0].id;
+    // Reapplying the schema simulates startup migration of reports created before retention was added.
+    await pool.query(schema);
+    const migratedPending = await pool.query(
+        'SELECT delete_after > NOW() AS retained FROM moderation_reports WHERE id = $1',
+        [keepPendingId]
+    );
 
     try {
         assert.equal(pending.rows[0].status, 'pending');
-        assert.equal(pending.rows[0].delete_after, null);
-        assert.equal(keepPending.rows[0].delete_after, null);
+        assert.equal(pending.rows[0].retained, true);
+        assert.equal(pending.rows[0].within_retention, true);
+        assert.equal(migratedPending.rows[0].retained, true);
         assert.deepEqual(pending.rows[0].transcript, transcript);
         assert.deepEqual(pending.rows[0].images, images);
 

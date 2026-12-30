@@ -15,12 +15,15 @@ const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { normalizeAiResponse } = require('./lib/ai-response');
 const { isSafeGiphyMediaUrl } = require('./lib/gif-validation');
+const { TtlCache } = require('./lib/ttl-cache');
 const { GoogleGenAI } = require("@google/genai");
 
 const { createOptionalAiClient } = require('./lib/optional-ai-client');
 // AI is optional: a missing key must never prevent the core chat service from starting.
 const ai = createOptionalAiClient(process.env.GOOGLE_API_KEY, GoogleGenAI);
 const app = express();
+// A bounded in-process cache protects the GIPHY quota on the current single-instance deployment.
+const gifSearchCache = new TtlCache({ maxEntries: 100, ttlMs: 5 * 60 * 1000 });
 app.disable('x-powered-by');
 // Render terminates TLS at one trusted reverse proxy; use its client IP for abuse controls.
 app.set('trust proxy', 1);
@@ -57,6 +60,13 @@ app.get('/api/gifs/search', createRateLimiter({
         return res.status(503).json({ error: 'GIF search is not configured yet. Add GIPHY_API_KEY in the hosting environment.' });
     }
 
+    const cacheKey = query.toLowerCase().replace(/\s+/g, ' ');
+    const cachedResults = gifSearchCache.get(cacheKey);
+    if (cachedResults) {
+        res.setHeader('Cache-Control', 'private, max-age=60');
+        return res.json({ results: cachedResults, cached: true });
+    }
+
     try {
         const params = new URLSearchParams({
             q: query,
@@ -85,8 +95,9 @@ app.get('/api/gifs/search', createRateLimiter({
                 };
             })
             .filter(Boolean);
-        res.setHeader('Cache-Control', 'no-store');
-        return res.json({ results });
+        gifSearchCache.set(cacheKey, results);
+        res.setHeader('Cache-Control', 'private, max-age=60');
+        return res.json({ results, cached: false });
     } catch (error) {
         console.error('GIF search failed:', error.message);
         return res.status(502).json({ error: 'GIF search is temporarily unavailable. Please try again.' });
@@ -159,16 +170,16 @@ const moderationSchemaReady = pool
 if (pool) {
     pool.on('error', (error) => console.error('Neon pool error:', error.message));
 
-    const purgeReviewedReports = () => pool.query(
+    const purgeExpiredReports = () => pool.query(
         'DELETE FROM moderation_reports WHERE delete_after IS NOT NULL AND delete_after <= NOW()'
     ).then((result) => {
         if (result.rowCount) console.log(`Purged ${result.rowCount} expired moderation report(s).`);
     }).catch((error) => console.error('Moderation retention cleanup failed:', error.message));
 
     moderationSchemaReady.then((ready) => {
-        if (ready) purgeReviewedReports();
+        if (ready) purgeExpiredReports();
     });
-    setInterval(purgeReviewedReports, 6 * 60 * 60 * 1000).unref();
+    setInterval(purgeExpiredReports, 6 * 60 * 60 * 1000).unref();
 } else {
     console.warn('DATABASE_URL is not configured; report submission is disabled.');
 }
@@ -583,7 +594,7 @@ ${userQuery}`;
         roomReportInFlight.add(roomId);
         try {
             const result = await pool.query(
-                'INSERT INTO moderation_reports (reporter_name, reported_name, reason, explanation, transcript, images) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb) RETURNING id',
+                'INSERT INTO moderation_reports (reporter_name, reported_name, reason, explanation, transcript, images, delete_after) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, NOW() + INTERVAL '30 days') RETURNING id',
                 [
                     String(users[socket.id] || 'Stranger').slice(0, 32),
                     String(reportedName).slice(0, 32),

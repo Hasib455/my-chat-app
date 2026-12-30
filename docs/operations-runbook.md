@@ -28,7 +28,7 @@ Render auto-deploys commits pushed to `main`; do not trigger a second manual dep
 - A report is stored only after a user explicitly submits it.
 - A submitted report ends the active chat for both participants.
 - The captured transcript is limited to the most recent 24 text messages. Up to three recent shared images are also attached when each fits the evidence size limit. Voice notes are excluded.
-- Reports remain pending until reviewed. When a report is marked reviewed, dismissed, or actioned, it is scheduled for deletion after seven days.
+- Pending reports are scheduled for deletion 30 days after submission. When a report is marked reviewed, dismissed, or actioned, it is scheduled for deletion after seven days. The startup schema migration also assigns the 30-day deadline to older pending reports that predate this policy.
 - Do not copy report transcripts into email notifications or unrelated systems.
 
 ## Realtime acceptance checks

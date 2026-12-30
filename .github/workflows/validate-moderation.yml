@@ -56,6 +56,7 @@ jobs:
           node --check public/rtc-signaling.js
           node --check public/moderation.js
           node --check lib/http-rate-limit.js
+          node --check lib/ttl-cache.js
           node --check lib/rtc-config.js
           node --check lib/optional-ai-client.js
 

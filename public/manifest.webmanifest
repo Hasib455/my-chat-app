@@ -7,9 +7,15 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#080b14",
-  "theme_color": "#080b14",
+  "background_color": "#090a0d",
+  "theme_color": "#090a0d",
   "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "523x523",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/favicon.svg",
       "sizes": "any",
