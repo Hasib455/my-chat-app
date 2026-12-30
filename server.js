@@ -661,8 +661,12 @@ ${userQuery}`;
         const roomId = rooms[socket.id];
         const messageId = typeof data?.messageId === 'string' ? data.messageId : '';
         if (!roomId || !messageId || messageId.length > 100) return;
-        const ownerId = roomMessageOwners.get(roomId)?.get(messageId);
-        if (ownerId && ownerId !== socket.id) io.to(ownerId).emit('message-seen', { messageId });
+        const owners = roomMessageOwners.get(roomId);
+        const ownerId = owners?.get(messageId);
+        if (ownerId && ownerId !== socket.id) {
+            owners.delete(messageId);
+            io.to(ownerId).emit('message-seen', { messageId });
+        }
     });
 
     /**
