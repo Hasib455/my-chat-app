@@ -131,22 +131,26 @@ function showReactionMenu(event, msgElement) {
     menu.style.left = left + 'px';
     menu.style.top = Math.max(8, above >= 8 ? above : Math.min(rect.bottom + 10, window.innerHeight - menuRect.height - 8)) + 'px';
 
+    const closeMenu = () => {
+        menu.remove();
+        window.removeEventListener('pointerdown', closeHandler);
+        document.removeEventListener('keydown', keyHandler);
+    };
     const closeHandler = (pointerEvent) => {
-        if (!menu.contains(pointerEvent.target)) {
-            menu.remove();
-            window.removeEventListener('pointerdown', closeHandler);
-        }
+        if (!menu.contains(pointerEvent.target)) closeMenu();
     };
     const keyHandler = (keyEvent) => {
-        if (keyEvent.key === 'Escape') {
-            menu.remove();
-            window.removeEventListener('pointerdown', closeHandler);
-            document.removeEventListener('keydown', keyHandler);
-        }
+        if (keyEvent.key === 'Escape') closeMenu();
     };
+    menu.querySelectorAll('button').forEach((button) => {
+        const originalClick = button.onclick;
+        button.onclick = (clickEvent) => {
+            originalClick?.(clickEvent);
+            if (button.classList.contains('reaction-option') && !button.classList.contains('reaction-more-option')) closeMenu();
+        };
+    });
     setTimeout(() => window.addEventListener('pointerdown', closeHandler), 0);
     document.addEventListener('keydown', keyHandler);
-    menu.addEventListener('remove', () => document.removeEventListener('keydown', keyHandler), { once: true });
 }
 
 function applyReaction(el, emoji, fromPartner) {
@@ -1446,10 +1450,13 @@ document.getElementById('bubble-custom-colour').addEventListener('input', (event
 document.querySelectorAll('[data-close-dialog]').forEach((button) => {
     button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog)?.close());
 });
-[appearanceDialog, document.getElementById('gif-dialog'), document.getElementById('sticker-dialog')].forEach((dialog) => {
+[appearanceDialog, emojiPickerDialog, imageViewerDialog, document.getElementById('gif-dialog'), document.getElementById('sticker-dialog')].forEach((dialog) => {
     dialog.addEventListener('click', (event) => {
         if (event.target === dialog) dialog.close();
     });
+});
+imageViewerDialog.addEventListener('close', () => {
+    imageViewerContent.removeAttribute('src');
 });
 
 const wallpaperInput = document.getElementById('wallpaper-input');
