@@ -115,7 +115,7 @@ function showMessageActionMenu(event, msgElement) {
     const sender = msgElement.dataset.sender === 'Me' ? 'You' : (msgElement.dataset.sender || 'Them');
     addAction('Reply', '↩', () => {
         const quote = content.replace(/\s+/g, ' ').slice(0, 180);
-        msgInput.value = '> ' + sender + ': ' + quote + '\n\n' + msgInput.value;
+        msgInput.value = '↪ ' + sender + ': ' + quote + '  |  ' + msgInput.value;
         msgInput.focus();
         msgInput.setSelectionRange(msgInput.value.length, msgInput.value.length);
         msgInput.dispatchEvent(new Event('input', { bubbles: true }));
