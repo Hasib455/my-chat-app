@@ -1,25 +1,27 @@
-const socket = io();
+const socket = io({ closeOnBeforeunload: true });
 
 // A page-close beacon lets the server end the room immediately even when Safari freezes the tab before Socket.IO's heartbeat expires.
+let sessionCloseRequested = false;
 function notifySessionClosing() {
-    if (!socket.id || !navigator.sendBeacon) return;
+    if (!socket.id || sessionCloseRequested) return;
+    sessionCloseRequested = true;
+    const body = JSON.stringify({ socketId: socket.id });
     try {
-        const payload = new Blob([JSON.stringify({ socketId: socket.id })], { type: 'application/json' });
-        const queued = navigator.sendBeacon('/api/session-close', payload);
-        // Safari occasionally reports a queued beacon without delivering it during tab teardown.
-        // A keepalive fetch is a fallback only; the server-side close is idempotent.
-        if (!queued) {
-            fetch('/api/session-close', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ socketId: socket.id }),
-                credentials: 'same-origin',
-                keepalive: true
-            }).catch(() => {});
+        if (navigator.sendBeacon) {
+            navigator.sendBeacon('/api/session-close', new Blob([body], { type: 'application/json' }));
         }
     } catch (error) {
-        console.warn('Could not send session-close signal:', error.message);
+        console.warn('Could not queue session-close beacon:', error.message);
     }
+    // Send a keepalive request as well: Safari can queue a beacon but delay its delivery
+    // while tearing down the page. The endpoint is idempotent for this socket id.
+    fetch('/api/session-close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        credentials: 'same-origin',
+        keepalive: true
+    }).catch(() => {});
 }
 window.addEventListener('pagehide', notifySessionClosing);
 window.addEventListener('beforeunload', notifySessionClosing);
@@ -1816,6 +1818,13 @@ let wallpaperObjectUrl = null;
 function applyWallpaper(imageUrl) {
     const chatSurface = document.getElementById('chat-container');
     if (!chatSurface) return;
+    let wallpaperBackdrop = chatSurface.querySelector('#wallpaper-backdrop');
+    if (!wallpaperBackdrop) {
+        wallpaperBackdrop = document.createElement('div');
+        wallpaperBackdrop.id = 'wallpaper-backdrop';
+        wallpaperBackdrop.setAttribute('aria-hidden', 'true');
+        chatSurface.prepend(wallpaperBackdrop);
+    }
     const validUrl = typeof imageUrl === 'string' &&
         (imageUrl.startsWith('blob:') ||
             (/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(imageUrl) && imageUrl.length <= 12_000_000));

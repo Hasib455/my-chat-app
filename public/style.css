@@ -1752,3 +1752,63 @@ html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glo
     font-weight:800;
     letter-spacing:.04em;
 }
+
+
+/* Wide wallpaper backdrop is a real layer, not a pseudo-element whose background
+   sizing can be overridden by older responsive wallpaper rules. */
+#chat-container.has-wallpaper {
+    background-image: none !important;
+    background-color: var(--page);
+}
+#chat-container.has-wallpaper::before {
+    content: none !important;
+}
+#chat-container #wallpaper-backdrop { display: none; }
+#chat-container.has-wallpaper > #wallpaper-backdrop {
+    display: block;
+    position: absolute;
+    inset: -28px;
+    z-index: 0;
+    pointer-events: none;
+    background-image: var(--user-wallpaper);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(34px) saturate(1.5) brightness(.92);
+    transform: scale(1.08);
+}
+#chat-container.has-wallpaper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: var(--user-wallpaper);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+@media (min-width: 760px) {
+    #chat-container:not(.is-phone-layout).has-wallpaper.wallpaper-portrait-source::after {
+        background-size: contain;
+    }
+    #chat-container:not(.is-phone-layout).has-wallpaper:not(.wallpaper-portrait-source)::after {
+        background-size: cover;
+    }
+}
+#chat-container.has-wallpaper #messages { background: transparent !important; }
+#chat-container.has-wallpaper #chat-header,
+#chat-container.has-wallpaper #input-area {
+    background: rgba(9,12,18,.10);
+    -webkit-backdrop-filter: blur(14px) saturate(145%);
+    backdrop-filter: blur(14px) saturate(145%);
+}
+/* Match the three-dot control to the translucent attachment (+) control. */
+#header-tools-toggle.input-icon-btn {
+    background: var(--panel-soft);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+}
+[data-theme="light"] #header-tools-toggle.input-icon-btn {
+    background: rgba(20,30,55,.045);
+}
