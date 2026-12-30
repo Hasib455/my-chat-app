@@ -7,6 +7,17 @@ const {
     isSafeRtcSignal
 } = require('../lib/realtime-validation');
 
+const pngFixture = (width = 1, height = 1) => {
+    const buffer = Buffer.alloc(24);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buffer);
+    buffer.writeUInt32BE(13, 8);
+    buffer.write('IHDR', 12, 'ascii');
+    buffer.writeUInt32BE(width, 16);
+    buffer.writeUInt32BE(height, 20);
+    return 'data:image/png;base64,' + buffer.toString('base64');
+};
+
+
 test('match profiles are normalized and bounded', () => {
     assert.deepEqual(normalizeMatchProfile({
         name: '  Alex   Example  ',
@@ -21,7 +32,10 @@ test('match profiles are normalized and bounded', () => {
 });
 
 test('image and voice payloads accept only bounded base64 data URLs', () => {
-    assert.equal(isSafeImageDataUrl('data:image/png;base64,aGVsbG8='), true);
+    assert.equal(isSafeImageDataUrl(pngFixture()), true);
+    assert.equal(isSafeImageDataUrl(pngFixture(12_001, 1)), false);
+    assert.equal(isSafeImageDataUrl(pngFixture(8000, 8000)), false);
+    assert.equal(isSafeImageDataUrl('data:image/png;base64,aGVsbG8='), false);
     assert.equal(isSafeImageDataUrl('data:image/svg+xml;base64,PHN2Zz4='), false);
     assert.equal(isSafeImageDataUrl('https://example.com/image.png'), false);
     assert.equal(isSafeAudioDataUrl('data:audio/ogg;codecs=opus;base64,aGVsbG8='), true);
