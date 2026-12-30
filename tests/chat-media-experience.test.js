@@ -60,7 +60,7 @@ test('wallpapers show through the chat shell and message glass colours persist l
     assert.match(client, /function applyMessageBubbleColor\(hex\)/);
     assert.match(client, /localStorage\.setItem\('Promptly-bubble-color'/);
     assert.match(client, /localStorage\.getItem\('Promptly-wallpaper'/);
-    assert.match(css, /background-size:contain/);
+    assert.match(css, /background-size:100% 100%,contain/);
     assert.match(css, /backdrop-filter: blur\(3px\) saturate\(115%\)/);
     assert.match(html, /data-bubble-color="#e0a45f"/);
     assert.match(html, /data-bubble-color="#5eafc4"/);
