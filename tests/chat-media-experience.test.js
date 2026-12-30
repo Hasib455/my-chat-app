@@ -185,6 +185,8 @@ test('header actions stay above chat content, animate smoothly and import copied
     assert.match(client, /sendImageFile\(file\)/);
     assert.match(css, /#chat-header\s*\{[^}]*z-index:\s*20/s);
     assert.match(html, /id="header-tools-toggle"/);
+    assert.match(html, /id="header-tools-toggle" class="input-icon-btn"/);
+    assert.match(css, /#header-tools-toggle\.input-icon-btn[\s\S]*?backdrop-filter:\s*blur\(14px\)/);
     assert.match(client, /headerToolsMenu\.showPopover\(\)/);
     assert.match(client, /headerToolsMenu\.hidePopover\(\)/);
     assert.match(css, /blur\(36px\) saturate\(165%\)/);
@@ -233,7 +235,7 @@ test('wide wallpaper uses a dedicated full-bleed blurred DOM layer, independent 
     assert.match(css, /wallpaper-portrait-source::after\s*\{\s*background-size:\s*contain/s);
 });
 
-test('Safari close sends beacon and keepalive request, with a shorter heartbeat fallback', () => {
+test('Safari close sends beacon and keepalive request, with native unload close plus heartbeat fallback', () => {
     const client = read('public/client.js');
     const server = read('server.js');
     assert.match(client, /navigator\.sendBeacon\('\/api\/session-close'/);
