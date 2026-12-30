@@ -401,7 +401,8 @@ const imageViewerContent = document.getElementById('image-viewer-content');
 
 function openImageViewer(src, alt = 'Shared image') {
     if (typeof src !== 'string' || !src) return;
-    imageViewerContent.crossOrigin = 'anonymous';
+    if (/^https:\/\//i.test(src)) imageViewerContent.crossOrigin = 'anonymous';
+    else imageViewerContent.removeAttribute('crossorigin');
     imageViewerContent.src = src;
     imageViewerContent.alt = alt;
     imageViewerDialog.dataset.source = src;
