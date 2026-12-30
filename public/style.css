@@ -1564,12 +1564,11 @@ html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glo
     .header-tools-menu { transition: none; }
 }
 
-/* The wallpaper remains fully visible and scales with either desktop layout size. */
-@media (min-width: 760px) {
-    #chat-container.has-wallpaper::before {
-        background-size: 100% 100%, contain;
-        background-position: center, center;
-    }
+/* Keep the blurred wallpaper full-bleed; only the sharp foreground image uses contain. */
+#chat-container.has-wallpaper::before {
+    background-size: 100% 100%, 100% 100%;
+    background-position: center, center;
+    filter: blur(26px) saturate(1.65) brightness(1.02);
 }
 
 
@@ -1695,7 +1694,7 @@ html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glo
     background-size:100% 100%,100% 100%;
     background-position:center,center;
     background-repeat:no-repeat,no-repeat;
-    filter:blur(42px) saturate(1.75) brightness(1.02);
+    filter:blur(26px) saturate(1.65) brightness(1.02);
     transform:scale(1.06);
     opacity:1;
 }

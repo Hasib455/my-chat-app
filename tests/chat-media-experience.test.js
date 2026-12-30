@@ -108,7 +108,7 @@ test('mobile wallpaper storage, seen receipts and room exit are resilient', () =
     assert.doesNotMatch(client, /alert\("The stranger has disconnected\."\)/);
     assert.match(css, /right:\s*-7px;\s*bottom:\s*-7px/);
     assert.match(css, /\.image-viewer-actions\s*\{[^}]*top:\s*max\(14px/s);
-    assert.match(html, /style\.css\?v=promptly-glass-attachments-2/);
+    assert.match(html, /style\.css\?v=promptly-wallpaper-sides-3/);
     assert.match(html, /client\.js\?v=promptly-glass-attachments-2/);
     assert.match(html, /<button id="leave-btn"[^>]*><svg/);
 });
@@ -170,7 +170,7 @@ test('desktop layout is constrained to a 16:9 canvas and header utilities are gr
     assert.match(html, /id="header-tools-menu"[^>]*popover="auto"[\s\S]*?id="save-btn"[\s\S]*?id="call-btn"[\s\S]*?id="report-btn"/);
     assert.match(html, /id="leave-btn"/);
     assert.match(html, /client\.js\?v=promptly-glass-attachments-2/);
-    assert.match(html, /style\.css\?v=promptly-glass-attachments-2/);
+    assert.match(html, /style\.css\?v=promptly-wallpaper-sides-3/);
 });
 
 
@@ -194,7 +194,7 @@ test('header actions stay above chat content, animate smoothly and import copied
     assert.match(css, /#header-tools-menu > #call-btn[\s\S]*?76,150,92/);
     assert.match(css, /#header-tools-menu\.header-tools-menu\s*\{[\s\S]*?backdrop-filter:\s*blur\(30px\)/);
     assert.match(html, /client\.js\?v=promptly-glass-attachments-2/);
-    assert.match(html, /style\.css\?v=promptly-glass-attachments-2/);
+    assert.match(html, /style\.css\?v=promptly-wallpaper-sides-3/);
 });
 
 
@@ -202,7 +202,9 @@ test('wide portrait wallpapers use a blurred full-bleed colour field behind the 
     const css = read('public/style.css');
     const js = read('public/client.js');
     assert.match(css, /background-size:100% 100%,100% 100%/);
-    assert.match(css, /filter:blur\(42px\) saturate\(1\.75\) brightness\(1\.02\)/);
+    assert.match(css, /filter:\s*blur\(26px\) saturate\(1\.65\) brightness\(1\.02\)/);
+    assert.match(css, /#chat-container\.has-wallpaper::before\s*\{[^}]*background-size:\s*100% 100%,\s*100% 100%/);
+    assert.match(css, /Keep the blurred wallpaper full-bleed[\s\S]*?#chat-container\.has-wallpaper::before\s*\{[^}]*background-size:\s*100% 100%,\s*100% 100%/);
     assert.match(css, /wallpaper-portrait-source::after\s*\{\s*background-size:contain/);
     assert.match(js, /window\.addEventListener\('pagehide', notifySessionClosing\)/);
     assert.match(js, /window\.addEventListener\('beforeunload', notifySessionClosing\)/);
