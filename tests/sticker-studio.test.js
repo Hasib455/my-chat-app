@@ -23,14 +23,19 @@ test('Sticker Studio is local-first and uses the existing safe image-message tra
 test('mobile composer groups media actions under one accessible attachment menu', () => {
     const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(publicDir, 'style.css'), 'utf8');
+    const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
     assert.match(html, /id="attachment-toggle"[^>]*aria-haspopup="menu"/);
     assert.match(html, /id="attachment-menu"[^>]*role="menu"/);
     assert.match(html, /style\.css\?v=promptly-mobile-ux-1/);
-    assert.match(html, /client\.js\?v=promptly-mobile-ux-1/);
+    assert.match(html, /client\.js\?v=promptly-mobile-ux-2/);
     for (const id of ['image-btn', 'gif-btn', 'record-btn', 'sticker-btn']) {
         assert.match(html, new RegExp('id="' + id + '"'));
     }
     assert.match(html, /id="send-btn"[^>]*aria-label="Send message"/);
-    assert.match(html, /#send-btn svg/);
+    assert.match(css, /#send-btn svg/);
     assert.match(css, /#send-btn\s*\{[^}]*height:\s*42px/s);
+    assert.match(client, /ArrowDown/);
+    assert.match(client, /ArrowUp/);
+    assert.match(client, /event\.key === 'Escape' && !attachmentMenu\.hidden/);
+    assert.match(client, /if \(willOpen\) attachmentMenu\.querySelector/);
 });
