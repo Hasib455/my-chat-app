@@ -1830,14 +1830,14 @@ wallpaperInput.onchange = (event) => {
             canvas.toBlob(async (blob) => {
                 URL.revokeObjectURL(objectUrl);
                 if (!blob) { wallpaperStatus.textContent = 'Your browser could not optimise that image. Try a JPG or a smaller image.'; return; }
+                if (wallpaperObjectUrl) URL.revokeObjectURL(wallpaperObjectUrl);
+                wallpaperObjectUrl = URL.createObjectURL(blob);
+                applyWallpaper(wallpaperObjectUrl);
                 try {
                     await saveWallpaperBlob(blob);
-                    if (wallpaperObjectUrl) URL.revokeObjectURL(wallpaperObjectUrl);
-                    wallpaperObjectUrl = URL.createObjectURL(blob);
-                    applyWallpaper(wallpaperObjectUrl);
                     wallpaperStatus.textContent = 'Background applied and saved on this device.';
                 } catch (error) {
-                    wallpaperStatus.textContent = 'Your browser could not save this image. Check device storage and try again.';
+                    wallpaperStatus.textContent = 'Background applied for this session, but this browser could not save it for next time.';
                     console.warn('Promptly background save failed:', error.message);
                 }
             }, 'image/webp', 0.88);
