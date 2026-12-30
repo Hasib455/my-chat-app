@@ -594,7 +594,7 @@ ${userQuery}`;
         roomReportInFlight.add(roomId);
         try {
             const result = await pool.query(
-                'INSERT INTO moderation_reports (reporter_name, reported_name, reason, explanation, transcript, images, delete_after) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, NOW() + INTERVAL '30 days') RETURNING id',
+                "INSERT INTO moderation_reports (reporter_name, reported_name, reason, explanation, transcript, images, delete_after) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, NOW() + INTERVAL '30 days') RETURNING id",
                 [
                     String(users[socket.id] || 'Stranger').slice(0, 32),
                     String(reportedName).slice(0, 32),
