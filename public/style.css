@@ -1231,3 +1231,8 @@ body.has-wallpaper #messages { background: transparent; }
     font-size: .82rem;
     font-weight: 800;
 }
+
+.msg.me .timestamp {
+    color: var(--bubble-me-text, rgba(255,255,255,.82));
+    opacity: .72;
+}
