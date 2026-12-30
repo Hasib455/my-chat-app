@@ -538,15 +538,14 @@ io.on('connection', (socket) => {
         if (!mention) return;
         const userQuery = data.text.replace(mention[0], ' ').trim();
         const usage = roomAiUsage.get(roomId) || { count: 0, inFlight: false };
-        const sendAiNotice = (text) => io.to(roomId).emit('receive-message', {
-            id: randomUUID(), sender: 'Promptly ✨', type: 'text', text
-        });
+        const sendAiNotice = (text) => {
+            const message = { id: randomUUID(), sender: 'Promptly ✨', type: 'text', text };
+            recordRoomMessageDetails(roomMessageDetails.get(roomId), message, 'Promptly ✨', text);
+            io.to(roomId).emit('receive-message', message);
+        };
 
         if (!userQuery) {
-            io.to(roomId).emit('receive-message', {
-                id: randomUUID(), sender: 'Promptly ✨', type: 'text',
-                text: 'I’m here! Add a question after @ai and I’ll jump in.'
-            });
+            sendAiNotice('I’m here! Add a question after @ai and I’ll jump in.');
             return;
         }
         if (userQuery.length > AI_PROMPT_MAX_LENGTH) {
@@ -601,6 +600,7 @@ ${userQuery}`;
 
             if (rooms[socket.id] !== roomId) return;
             const reply = { id: randomUUID(), sender: 'Promptly ✨', type: 'text', text: aiResponse };
+            recordRoomMessageDetails(roomMessageDetails.get(roomId), reply, 'Promptly ✨', aiResponse);
             const latestHistory = roomHistory.get(roomId) || [];
             latestHistory.push({
                 sender: 'Promptly',
@@ -618,10 +618,7 @@ ${userQuery}`;
                     : (error.name === 'TimeoutError' || error.name === 'AbortError'
                         ? 'That AI response took too long. Your chat is still working — please try again.'
                         : 'I’m having trouble reaching Gemini right now. Your chat is still working — try again in a moment.');
-                io.to(roomId).emit('receive-message', {
-                    id: randomUUID(), sender: 'Promptly ✨', type: 'text',
-                    text: aiErrorMessage
-                });
+                sendAiNotice(aiErrorMessage);
             }
         } finally {
             usage.inFlight = false;
@@ -729,8 +726,8 @@ ${userQuery}`;
         const roomId = rooms[socket.id];
         if (!allowRateLimitedEvent(socket.data, 'lastReactionAt', 120)) return;
         if (!roomId || !data || typeof data.messageId !== 'string' ||
-            data.messageId.length > 100 || typeof data.emoji !== 'string' ||
-            !ALLOWED_REACTION_EMOJIS.has(data.emoji)) return;
+            data.messageId.length > 100 || !roomMessageDetails.get(roomId)?.has(data.messageId) ||
+            typeof data.emoji !== 'string' || !ALLOWED_REACTION_EMOJIS.has(data.emoji)) return;
 
         socket.to(roomId).emit('receive-reaction', {
             messageId: data.messageId,
