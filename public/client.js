@@ -782,6 +782,7 @@ async function openEmojiPicker(mode = 'message', target = null) {
         await loadEmojiCatalogue();
         renderEmojiPicker();
     } catch {
+        emojiCataloguePromise = null;
         emojiPickerStatus.textContent = 'The emoji catalogue could not be loaded. Please try again.';
     }
 }
