@@ -16,14 +16,17 @@ test('local emoji catalogue includes thousands of emoji and skin-tone variants',
     assert.ok(catalogue.some((item) => item[2] === 'Food & Drink'));
 });
 
-test('message reactions require the smiley control or a long press, not a normal tap', () => {
+test('message actions appear on long-press and provide reply, react and copy without a permanent emoji button', () => {
     const client = read('public/client.js');
     const html = read('public/index.html');
-    assert.match(client, /function showReactionMenu\(event, msgElement\)/);
-    assert.match(client, /reactionFace\.textContent = '🙂'/);
-    assert.match(client, /reactionPlus\.textContent = '\+'/);
-    assert.match(client, /setTimeout\(\(\) => \{[\s\S]*?showReactionMenu\(pointerEvent, msgDiv\)/);
-    assert.doesNotMatch(client, /msgDiv\.onclick\s*=/);
+    assert.match(client, /function showMessageActionMenu\(event, msgElement\)/);
+    assert.match(client, /addAction\('Reply'/);
+    assert.match(client, /addAction\('React'/);
+    assert.match(client, /addAction\('Copy'/);
+    assert.match(client, /showMessageActionMenu\(pointerEvent, msgDiv\)/);
+    assert.match(client, /showMessageActionMenu\(contextEvent, msgDiv\)/);
+    assert.doesNotMatch(client, /reactionFace\.textContent/);
+    assert.doesNotMatch(client, /reactionTrigger\.className/);
     assert.match(html, /id="emoji-picker-dialog"/);
     assert.match(html, /id="emoji-picker-search"/);
     assert.match(client, /openEmojiPicker\('reaction', msgElement\)/);
@@ -37,6 +40,10 @@ test('shared images render as compact previews and open in a full-screen viewer'
     assert.match(client, /className = 'message-image-open'/);
     assert.match(client, /openImageViewer\(data\.text/);
     assert.match(html, /id="image-viewer-dialog"/);
+    assert.match(html, /id="image-viewer-download"/);
+    assert.match(html, /id="image-viewer-copy"/);
+    assert.match(client, /image-viewer-download/);
+    assert.match(client, /image-viewer-copy/);
     assert.match(css, /\.message-image-thumb\s*\{[^}]*max-height:\s*230px/s);
     assert.match(css, /\.image-viewer-dialog\[open\]\s*\{\s*display:\s*grid/s);
     assert.match(css, /#image-viewer-content\s*\{[^}]*object-fit:\s*contain/s);
@@ -53,4 +60,8 @@ test('wallpapers show through the chat shell and message glass colours persist l
     assert.match(client, /function applyMessageBubbleColor\(hex\)/);
     assert.match(client, /localStorage\.setItem\('Promptly-bubble-color'/);
     assert.match(client, /localStorage\.getItem\('Promptly-wallpaper'/);
+    assert.match(css, /background-size:contain/);
+    assert.match(css, /backdrop-filter: blur\(3px\) saturate\(115%\)/);
+    assert.match(html, /data-bubble-color="#e0a45f"/);
+    assert.match(html, /data-bubble-color="#5eafc4"/);
 });
