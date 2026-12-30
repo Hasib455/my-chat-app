@@ -93,7 +93,7 @@ test('moderation schema stores reports and enforces evidence retention rules', a
         );
         assert.ok(purged.rows.some((row) => row.id === pendingId));
         const stillPending = await pool.query(
-            'SELECT id FROM moderation_reports WHERE id = $1 AND status = \'pending\' AND delete_after IS NULL',
+            'SELECT id FROM moderation_reports WHERE id = $1 AND status = \'pending\' AND delete_after > NOW()',
             [keepPendingId]
         );
         assert.equal(stillPending.rowCount, 1);
