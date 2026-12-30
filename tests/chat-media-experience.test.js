@@ -103,8 +103,8 @@ test('mobile wallpaper storage, seen receipts and room exit are resilient', () =
     assert.doesNotMatch(client, /alert\("The stranger has disconnected\."\)/);
     assert.match(css, /right:\s*-7px;\s*bottom:\s*-7px/);
     assert.match(css, /\.image-viewer-actions\s*\{[^}]*top:\s*max\(14px/s);
-    assert.match(html, /style\.css\?v=promptly-desktop-clipboard-1/);
-    assert.match(html, /client\.js\?v=promptly-desktop-clipboard-1/);
+    assert.match(html, /style\.css\?v=promptly-paste-wide-header-1/);
+    assert.match(html, /client\.js\?v=promptly-paste-wide-header-1/);
     assert.match(html, /<button id="leave-btn"[^>]*><svg/);
 });
 
@@ -136,4 +136,29 @@ test('desktop chat layout is user-selectable and chat exit is immediate', () => 
     assert.match(client, /socket\.on\('partner-left', \(\) => \{\s*returnToSetup\(\);/);
     assert.match(css, /\.message-actions-trigger\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent/s);
     assert.match(html, /id="image-viewer-status"[^>]*aria-live="polite"/);
+});
+
+
+test('pasting copied images into the composer sends them through the existing image transport', () => {
+    const client = read('public/client.js');
+    assert.match(client, /function sendImageFile\(file\)/);
+    assert.match(client, /msgInput\.addEventListener\('paste'/);
+    assert.match(client, /clipboard\.items \|\| \[\]/);
+    assert.match(client, /item\.kind === 'file'/);
+    assert.match(client, /imageItem\?\.getAsFile\(\)/);
+    assert.match(client, /event\.preventDefault\(\);\s*sendImageFile\(file\)/);
+    assert.match(client, /socket\.emit\('send-message', \{ type: 'image', text: reader\.result \}\)/);
+    assert.match(client, /Preserve ordinary text paste/);
+});
+
+test('desktop layout is constrained to a 16:9 canvas and header utilities are grouped', () => {
+    const css = read('public/style.css');
+    const html = read('public/index.html');
+    assert.match(css, /#chat-container:not\(\.is-phone-layout\)[\s\S]*?aspect-ratio:\s*16\s*\/\s*9/);
+    assert.match(css, /#messages\s*\{\s*padding:\s*22px 18px 30px/);
+    assert.match(css, /\.msg:has\(\.message-image-open\)\s*\{\s*padding:\s*3px 3px 5px/);
+    assert.match(html, /<details id="header-tools">[\s\S]*?id="save-btn"[\s\S]*?id="call-btn"[\s\S]*?id="report-btn"[\s\S]*?<\/details>/);
+    assert.match(html, /id="leave-btn"/);
+    assert.match(html, /client\.js\?v=promptly-paste-wide-header-1/);
+    assert.match(html, /style\.css\?v=promptly-paste-wide-header-1/);
 });
