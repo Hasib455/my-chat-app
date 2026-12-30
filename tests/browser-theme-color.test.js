@@ -27,3 +27,28 @@ test('mobile appearance controls do not overlap chat actions or each other', () 
     assert.match(css, /\.wallpaper-actions \.quiet-action\s*\{[^}]*min-height:\s*42px/s);
     assert.match(css, /@media\s*\(max-width:\s*380px\)[\s\S]*?#chat-header\s*\{[^}]*padding-right:\s*58px/s);
 });
+
+
+test('wallpaper picker has an explicit mobile-safe trigger and visible status', () => {
+    const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+    const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
+    assert.match(html, /id="wallpaper-browse-button"/);
+    assert.match(html, /id="wallpaper-status"[^>]*role="status"/);
+    assert.match(client, /wallpaperBrowseButton\.onclick\s*=\s*\(\)\s*=>\s*wallpaperInput\.click\(\)/);
+    assert.match(client, /Background applied and saved on this device\./);
+});
+
+test('light and dark mode control is prominent and labelled for assistive technology', () => {
+    const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(publicDir, 'style.css'), 'utf8');
+    const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
+    assert.match(html, /class="theme-mode-toggle"[^>]*aria-label="Switch to light mode"/);
+    assert.match(css, /\.theme-mode-toggle\s*\{[^}]*min-height:\s*44px/s);
+    assert.match(client, /themeModeToggle\.setAttribute\('aria-label', nextModeLabel\)/);
+});
+
+
+test('wallpaper storage accepts browser canvas fallback image formats', () => {
+    const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
+    assert.ok(client.includes('(?:webp|png|jpeg)'));
+});

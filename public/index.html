@@ -12,7 +12,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="style.css?v=promptly-call-controls-1">
+    <link rel="stylesheet" href="style.css?v=promptly-mobile-ux-2">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Open appearance settings" title="Appearance">✦</button>
@@ -64,26 +64,29 @@
         </dialog>
 
         <section id="messages" aria-live="polite" aria-label="Chat messages"></section>
-        <div id="emoji-bar" aria-label="Quick emoji">
-            <button type="button" aria-label="Insert smiling face">😊</button>
-            <button type="button" aria-label="Insert laughing face">😂</button>
-            <button type="button" aria-label="Insert heart">❤️</button>
-            <button type="button" aria-label="Insert thumbs up">👍</button>
-            <button type="button" aria-label="Insert fire">🔥</button>
-            <button type="button" aria-label="Insert sparkle">✨</button>
-            <button type="button" aria-label="Insert surprised face">😮</button>
-            <button type="button" aria-label="Insert sad face">😢</button>
-        </div>
-
         <form id="input-area">
-            <button id="image-btn" class="input-icon-btn" type="button" title="Share image" aria-label="Share image">＋</button>
+            <button id="attachment-toggle" class="input-icon-btn attachment-toggle" type="button" aria-label="Open attachments" aria-haspopup="menu" aria-expanded="false" aria-controls="attachment-menu">＋</button>
+            <div id="attachment-menu" class="attachment-menu" role="menu" aria-label="Chat attachments" hidden>
+                <button id="image-btn" type="button" role="menuitem"><span aria-hidden="true">▧</span> Photo</button>
+                <button id="gif-btn" type="button" role="menuitem"><span aria-hidden="true">GIF</span> GIF</button>
+                <button id="record-btn" type="button" role="menuitem"><span aria-hidden="true">🎙</span> Voice note</button>
+                <button id="sticker-btn" type="button" role="menuitem"><span aria-hidden="true">✦</span> Create sticker</button>
+                <button id="emoji-toggle" type="button" role="menuitem" aria-controls="emoji-bar" aria-expanded="false"><span aria-hidden="true">☺</span> Emoji</button>
+                <div id="emoji-bar" class="attachment-emoji-grid" role="group" aria-label="Quick emoji" hidden>
+                    <button type="button" role="menuitem" aria-label="Insert smiling face">😊</button>
+                    <button type="button" role="menuitem" aria-label="Insert laughing face">😂</button>
+                    <button type="button" role="menuitem" aria-label="Insert heart">❤️</button>
+                    <button type="button" role="menuitem" aria-label="Insert thumbs up">👍</button>
+                    <button type="button" role="menuitem" aria-label="Insert fire">🔥</button>
+                    <button type="button" role="menuitem" aria-label="Insert sparkle">✨</button>
+                    <button type="button" role="menuitem" aria-label="Insert surprised face">😮</button>
+                    <button type="button" role="menuitem" aria-label="Insert sad face">😢</button>
+                </div>
+            </div>
             <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
-            <button id="gif-btn" class="input-icon-btn gif-launch-btn" type="button" title="Search GIFs" aria-label="Search GIFs">GIF</button>
-            <button id="sticker-btn" class="input-icon-btn sticker-launch-btn" type="button" title="Create a sticker" aria-label="Create a sticker">✦</button>
-            <button id="record-btn" class="input-icon-btn" type="button" title="Record voice note" aria-label="Record voice note">🎙</button>
             <input type="text" id="msg-input" placeholder="Message… type @ for AI" autocomplete="off" aria-label="Write a message">
             <div id="ai-mention-menu" role="listbox" aria-label="Mention suggestions" hidden><button type="button" data-ai-mention role="option"><span class="mention-avatar">✦</span><span class="mention-copy"><strong>Promptly AI</strong><small>Ask the AI in this chat</small></span><kbd>@ai</kbd></button></div>
-            <button id="send-btn" type="button">Send <span aria-hidden="true">↗</span></button>
+            <button id="send-btn" type="button" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M12 19V5M5 12l7-7 7 7"></path></svg></button>
         </form>
     </main>
 
@@ -120,7 +123,7 @@
     <dialog id="appearance-dialog" class="promptly-dialog" aria-labelledby="appearance-title">
         <section class="appearance-panel">
             <div class="dialog-topline"><div><span class="dialog-eyebrow">MAKE IT YOURS</span><h2 id="appearance-title">Your space</h2></div><button class="dialog-close" type="button" data-close-dialog="appearance-dialog" aria-label="Close appearance settings">×</button></div>
-            <p class="dialog-description">Choose a colour mood and a backdrop. These preferences stay on this device.</p>
+            <p class="dialog-description">Choose a colour mood and a background image. These preferences stay on this device.</p>
             <div class="appearance-section-heading"><span>Colour themes</span><span class="appearance-hint">Five curated palettes</span></div>
             <div class="palette-grid" role="group" aria-label="Choose a colour theme">
                 <button class="palette-card is-selected" type="button" data-palette-choice="atelier" aria-pressed="true"><span class="palette-swatch swatch-atelier"></span><strong>Atelier</strong><small>Warm champagne</small></button>
@@ -130,11 +133,12 @@
                 <button class="palette-card" type="button" data-palette-choice="forest" aria-pressed="false"><span class="palette-swatch swatch-forest"></span><strong>Forest</strong><small>Deep emerald</small></button>
             </div>
             <div class="appearance-divider"></div>
-            <div class="appearance-section-heading"><span>Personal backdrop</span><span class="appearance-hint">Only stored on your device</span></div>
-            <label class="wallpaper-picker" for="wallpaper-input"><span class="wallpaper-icon">▧</span><span><strong>Choose your own image</strong><small>JPG, PNG or WebP · automatically optimised</small></span><span class="wallpaper-browse">Browse</span></label>
+            <div class="appearance-section-heading"><span>Background image</span><span class="appearance-hint">Saved only on this device</span></div>
+            <button id="wallpaper-browse-button" class="wallpaper-picker" type="button"><span class="wallpaper-icon" aria-hidden="true">▧</span><span><strong>Choose your own image</strong><small>JPG, PNG or WebP · optimised for your screen</small></span><span class="wallpaper-browse">Browse</span></button>
             <input id="wallpaper-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-            <div class="wallpaper-actions"><button id="remove-wallpaper" type="button" class="quiet-action">Remove backdrop</button><button id="theme-mode-toggle" type="button" class="quiet-action">Switch to light mode</button></div>
-            <p class="appearance-footnote">Your backdrop is never uploaded to Promptly or shared with your chat partner.</p>
+            <p id="wallpaper-status" class="wallpaper-status" role="status" aria-live="polite">Your image stays private on this device.</p>
+            <div class="wallpaper-actions"><button id="remove-wallpaper" type="button" class="quiet-action">Remove background</button><button id="theme-mode-toggle" type="button" class="theme-mode-toggle" aria-label="Switch to light mode"><span aria-hidden="true">☀</span> Switch to light mode</button></div>
+            <p class="appearance-footnote">Your background image is never uploaded or shared with your chat partner.</p>
         </section>
     </dialog>
 
@@ -190,6 +194,6 @@
 
     <script src="/socket.io/socket.io.js"></script>
     <script src="rtc-signaling.js?v=1"></script>
-    <script src="client.js?v=promptly-gif-validation-2"></script>
+    <script src="client.js?v=promptly-mobile-ux-2"></script>
 </body>
 </html>
