@@ -24,7 +24,7 @@ test('message actions open by click or long-press and provide reply, react and c
     assert.match(client, /addAction\('Reply'/);
     assert.match(client, /setReplyTarget\(msgElement\)/);
     assert.match(client, /replyTo: activeReply/);
-    assert.match(server, /replyCandidate\.text\.slice\(0, 180\)/);
+    assert.match(server, /buildVerifiedReply\(data\.replyTo, messageDetails\)/);
     assert.match(html, /id="reply-preview"/);
     assert.match(client, /message-reply-quote/);
     assert.match(client, /addAction\('React'/);
