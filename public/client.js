@@ -728,8 +728,7 @@ function renderEmojiCategories() {
         button.type = 'button';
         button.className = 'emoji-category' + (category === emojiPickerCategory ? ' is-selected' : '');
         button.textContent = category === 'All' ? 'All' : category;
-        button.setAttribute('role', 'tab');
-        button.setAttribute('aria-selected', String(category === emojiPickerCategory));
+        button.setAttribute('aria-pressed', String(category === emojiPickerCategory));
         button.onclick = () => {
             emojiPickerCategory = category;
             emojiPickerLimit = 120;
