@@ -1,0 +1,55 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+
+test('local emoji catalogue includes thousands of emoji and skin-tone variants', () => {
+    const catalogue = JSON.parse(read('public/emoji-data.json'));
+    assert.ok(catalogue.length > 3000, 'catalogue should include the full emoji set and variants');
+    assert.ok(catalogue.every((item) => Array.isArray(item) && item.length === 4 && item.every((value) => typeof value === 'string')));
+    assert.ok(catalogue.some((item) => item[0] === '😂'));
+    assert.ok(catalogue.some((item) => item[1].includes('light skin tone')));
+    assert.ok(catalogue.some((item) => item[2] === 'Flags'));
+    assert.ok(catalogue.some((item) => item[2] === 'Food & Drink'));
+});
+
+test('message reactions require the smiley control or a long press, not a normal tap', () => {
+    const client = read('public/client.js');
+    const html = read('public/index.html');
+    assert.match(client, /function showReactionMenu\(event, msgElement\)/);
+    assert.match(client, /reactionTrigger\.textContent = '☺\+'/);
+    assert.match(client, /setTimeout\(\(\) => \{[\s\S]*?showReactionMenu\(pointerEvent, msgDiv\)/);
+    assert.doesNotMatch(client, /msgDiv\.onclick\s*=/);
+    assert.match(html, /id="emoji-picker-dialog"/);
+    assert.match(html, /id="emoji-picker-search"/);
+    assert.match(client, /openEmojiPicker\('reaction', msgElement\)/);
+    assert.match(read('server.js'), /ALLOWED_REACTION_EMOJIS = new Set\(require\('\.\/public\/emoji-data\.json'\)/);
+});
+
+test('shared images render as compact previews and open in a full-screen viewer', () => {
+    const client = read('public/client.js');
+    const html = read('public/index.html');
+    const css = read('public/style.css');
+    assert.match(client, /className = 'message-image-open'/);
+    assert.match(client, /openImageViewer\(data\.text/);
+    assert.match(html, /id="image-viewer-dialog"/);
+    assert.match(css, /\.message-image-thumb\s*\{[^}]*max-height:\s*230px/s);
+    assert.match(css, /\.image-viewer-dialog\[open\]\s*\{\s*display:\s*grid/s);
+    assert.match(css, /#image-viewer-content\s*\{[^}]*object-fit:\s*contain/s);
+});
+
+test('wallpapers show through the chat shell and message glass colours persist locally', () => {
+    const client = read('public/client.js');
+    const html = read('public/index.html');
+    const css = read('public/style.css');
+    assert.match(css, /body\.has-wallpaper #chat-container\s*\{/);
+    assert.match(css, /body\.has-wallpaper #messages\s*\{\s*background:\s*transparent/);
+    assert.match(html, /data-bubble-color="#b99b63"/);
+    assert.match(html, /id="bubble-custom-colour"/);
+    assert.match(client, /function applyMessageBubbleColor\(hex\)/);
+    assert.match(client, /localStorage\.setItem\('Promptly-bubble-color'/);
+    assert.match(client, /localStorage\.getItem\('Promptly-wallpaper'/);
+});
