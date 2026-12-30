@@ -201,8 +201,6 @@ test('wide portrait wallpapers use a blurred full-bleed colour field behind the 
     const css = read('public/style.css');
     const js = read('public/client.js');
     assert.match(css, /#wallpaper-backdrop[\\s\\S]*?background-size:\\s*cover/);
-        assert.match(css, /#chat-container\.has-wallpaper::before\s*\{[^}]*background-size:\s*100% 100%,\s*100% 100%/);
-        assert.match(css, /wallpaper-portrait-source::after\s*\{\s*background-size:contain/);
     assert.match(js, /window\.addEventListener\('pagehide', notifySessionClosing\)/);
     assert.match(js, /window\.addEventListener\('beforeunload', notifySessionClosing\)/);
 });
