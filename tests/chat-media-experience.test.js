@@ -131,7 +131,7 @@ test('desktop chat layout is user-selectable and chat exit is immediate', () => 
     assert.match(client, /Promptly-chat-layout/);
     assert.match(client, /applyChatLayout\(localStorage\.getItem\('Promptly-chat-layout'\) \|\| 'wide'\)/);
     assert.match(css, /#chat-container\.is-phone-layout/);
-    assert.match(css, /#chat-container\.is-phone-layout \.msg:has\(\.message-image-open\)[\s\S]*?padding:0 !important/);
+    assert.match(css, /#chat-container\.is-phone-layout \.msg:has\(\.message-image-open\)[\s\S]*?padding:0!important/);
     assert.match(css, /width: min\(calc\(100% - 36px\), 1120px\)/);
     assert.match(css, /width: min\(calc\(100% - 36px\), 440px\)/);
     assert.match(client, /function returnToSetup\(\)/);
