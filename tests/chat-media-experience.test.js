@@ -70,6 +70,8 @@ test('wallpapers show through the chat shell and message glass colours persist l
     const html = read('public/index.html');
     const css = read('public/style.css');
     assert.match(css, /#chat-container\.has-wallpaper\s*\{/);
+    assert.match(client, /function deriveWallpaperAccent\\(imageUrl\\)/);
+    assert.match(css, /--wallpaper-accent-rgb/);
     assert.match(css, /#chat-container\.has-wallpaper #messages\s*\{\s*background:\s*transparent/);
     assert.doesNotMatch(css, /body\.has-wallpaper/);
     assert.match(css, /background-size:\s*100% 100%, cover/);
@@ -129,6 +131,7 @@ test('desktop chat layout is user-selectable and chat exit is immediate', () => 
     assert.match(client, /Promptly-chat-layout/);
     assert.match(client, /applyChatLayout\(localStorage\.getItem\('Promptly-chat-layout'\) \|\| 'wide'\)/);
     assert.match(css, /#chat-container\.is-phone-layout/);
+    assert.match(css, /#chat-container\.is-phone-layout \.msg:has\\(\\.message-image-open\\)[\\s\\S]*?padding:0 !important/);
     assert.match(css, /width: min\(calc\(100% - 36px\), 1120px\)/);
     assert.match(css, /width: min\(calc\(100% - 36px\), 440px\)/);
     assert.match(client, /function returnToSetup\(\)/);
