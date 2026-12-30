@@ -72,7 +72,7 @@ test('wallpapers show through the chat shell and message glass colours persist l
     assert.match(css, /#chat-container\.has-wallpaper\s*\{/);
     assert.match(css, /#chat-container\.has-wallpaper #messages\s*\{\s*background:\s*transparent/);
     assert.doesNotMatch(css, /body\.has-wallpaper/);
-    assert.match(css, /background-size:\s*100% 100%, contain/);
+    assert.match(css, /background-size:\s*100% 100%, cover/);
     assert.match(css, /background-attachment:\s*scroll, scroll/);
     assert.match(css, /\.message-actions-trigger\s*\{/);
     assert.match(html, /data-bubble-color="#b99b63"/);
@@ -103,7 +103,37 @@ test('mobile wallpaper storage, seen receipts and room exit are resilient', () =
     assert.doesNotMatch(client, /alert\("The stranger has disconnected\."\)/);
     assert.match(css, /right:\s*-7px;\s*bottom:\s*-7px/);
     assert.match(css, /\.image-viewer-actions\s*\{[^}]*top:\s*max\(14px/s);
-    assert.match(html, /style\.css\?v=promptly-mobile-read-receipts-1/);
-    assert.match(html, /client\.js\?v=promptly-mobile-read-receipts-1/);
+    assert.match(html, /style\.css\?v=promptly-desktop-clipboard-1/);
+    assert.match(html, /client\.js\?v=promptly-desktop-clipboard-1/);
     assert.match(html, /<button id="leave-btn"[^>]*><svg/);
+});
+
+
+test('image copying never falls back to copying an image URL as text', () => {
+    const client = read('public/client.js');
+    const copyStart = client.indexOf("document.getElementById('image-viewer-copy').onclick");
+    const copyEnd = client.indexOf("\n\nfunction addMessage(data)", copyStart);
+    const copyHandler = client.slice(copyStart, copyEnd);
+    assert.match(copyHandler, /new ClipboardItem\(\{ 'image\/png': pngBlobPromise \}\)/);
+    assert.match(copyHandler, /navigator\.clipboard\.write\(\[item\]\)/);
+    assert.doesNotMatch(copyHandler, /writeText\(/);
+    assert.match(copyHandler, /Could not copy this image in your browser/);
+    assert.match(client, /function imageElementToPngBlob\(imageElement\)/);
+});
+
+test('desktop chat layout is user-selectable and chat exit is immediate', () => {
+    const client = read('public/client.js');
+    const html = read('public/index.html');
+    const css = read('public/style.css');
+    assert.match(html, /id="layout-toggle"/);
+    assert.match(client, /Promptly-chat-layout/);
+    assert.match(client, /applyChatLayout\(localStorage\.getItem\('Promptly-chat-layout'\) \|\| 'wide'\)/);
+    assert.match(css, /#chat-container\.is-phone-layout/);
+    assert.match(css, /width: min\(calc\(100% - 36px\), 1120px\)/);
+    assert.match(css, /width: min\(calc\(100% - 36px\), 440px\)/);
+    assert.match(client, /function returnToSetup\(\)/);
+    assert.match(client, /if \(socket\.connected\) socket\.emit\('leave-chat'\);\s*returnToSetup\(\);/);
+    assert.match(client, /socket\.on\('partner-left', \(\) => \{\s*returnToSetup\(\);/);
+    assert.match(css, /\.message-actions-trigger\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent/s);
+    assert.match(html, /id="image-viewer-status"[^>]*aria-live="polite"/);
 });
