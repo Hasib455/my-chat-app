@@ -63,3 +63,29 @@ test('image import rejects unsupported MIME types and oversized payloads', async
         (error) => error.code === 'IMAGE_TOO_LARGE'
     );
 });
+
+
+test('image import enforces its byte limit while streaming and disables redirects', async () => {
+    const firstChunk = Buffer.alloc(3_000_000);
+    firstChunk[0] = 0xff;
+    firstChunk[1] = 0xd8;
+    firstChunk[2] = 0xff;
+    const secondChunk = Buffer.alloc(MAX_IMAGE_BYTES - firstChunk.length + 1);
+    const stream = new ReadableStream({
+        start(controller) {
+            controller.enqueue(firstChunk);
+            controller.enqueue(secondChunk);
+            controller.close();
+        }
+    });
+    let requestOptions;
+    await assert.rejects(
+        fetchAllowedImageImport('https://preview.redd.it/photo.jpg', async (_url, options) => {
+            requestOptions = options;
+            return new Response(stream, { headers: { 'content-type': 'image/jpeg' } });
+        }),
+        (error) => error.code === 'IMAGE_TOO_LARGE'
+    );
+    assert.equal(requestOptions.method, 'GET');
+    assert.equal(requestOptions.redirect, 'error');
+});
