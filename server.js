@@ -16,6 +16,7 @@ const { createRateLimiter } = require('./lib/http-rate-limit');
 const { normalizeAiResponse } = require('./lib/ai-response');
 const { isSafeGiphyMediaUrl } = require('./lib/gif-validation');
 const { TtlCache } = require('./lib/ttl-cache');
+const { RollingWindowBudget } = require('./lib/rolling-window-budget');
 const { GoogleGenAI } = require("@google/genai");
 
 const { createOptionalAiClient } = require('./lib/optional-ai-client');
@@ -24,6 +25,8 @@ const ai = createOptionalAiClient(process.env.GOOGLE_API_KEY, GoogleGenAI);
 const app = express();
 // A bounded in-process cache protects the GIPHY quota on the current single-instance deployment.
 const gifSearchCache = new TtlCache({ maxEntries: 100, ttlMs: 5 * 60 * 1000 });
+// Keep upstream traffic below GIPHY's 100/hour beta quota with headroom for retries and restarts.
+const gifSearchBudget = new RollingWindowBudget({ limit: 70, windowMs: 60 * 60 * 1000 });
 app.disable('x-powered-by');
 // Render terminates TLS at one trusted reverse proxy; use its client IP for abuse controls.
 app.set('trust proxy', 1);
@@ -65,6 +68,11 @@ app.get('/api/gifs/search', createRateLimiter({
     if (cachedResults) {
         res.setHeader('Cache-Control', 'private, max-age=60');
         return res.json({ results: cachedResults, cached: true });
+    }
+
+    if (!gifSearchBudget.tryConsume()) {
+        res.setHeader('Retry-After', String(gifSearchBudget.retryAfterSeconds()));
+        return res.status(429).json({ error: 'GIF search is temporarily at capacity. Please try again later.' });
     }
 
     try {
