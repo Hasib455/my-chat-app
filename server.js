@@ -836,7 +836,6 @@ ${userQuery}`;
         roomImages.delete(roomId);
         roomAiUsage.delete(roomId);
         roomMessageOwners.delete(roomId);
-        socket.leave(roomId);
         reply({ ok: true });
     });
 
