@@ -591,6 +591,32 @@ rtcSignalQueue.onError = (error) => {
     endCall(true, 'The video connection could not be established. Please try calling again.');
 };
 
+const attachmentToggle = document.getElementById('attachment-toggle');
+const attachmentMenu = document.getElementById('attachment-menu');
+
+function closeAttachmentMenu(returnFocus = false) {
+    attachmentMenu.hidden = true;
+    attachmentToggle.setAttribute('aria-expanded', 'false');
+    if (returnFocus) attachmentToggle.focus();
+}
+
+attachmentToggle.onclick = () => {
+    const willOpen = attachmentMenu.hidden;
+    attachmentMenu.hidden = !willOpen;
+    attachmentToggle.setAttribute('aria-expanded', String(willOpen));
+};
+attachmentMenu.addEventListener('click', (event) => {
+    if (event.target.closest('[role="menuitem"]')) closeAttachmentMenu();
+});
+document.addEventListener('pointerdown', (event) => {
+    if (!attachmentMenu.hidden && !attachmentMenu.contains(event.target) && event.target !== attachmentToggle) {
+        closeAttachmentMenu();
+    }
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !attachmentMenu.hidden) closeAttachmentMenu(true);
+});
+
 const recordBtn = document.getElementById('record-btn'); // Create this in HTML
 
 recordBtn.onclick = async () => {
