@@ -1399,7 +1399,7 @@ function applyPalette(palette) {
 function applyMessageBubbleColor(hex) {
     const safeHex = typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex) ? hex : '';
     const customInput = document.getElementById('bubble-custom-colour');
-    if (customInput && safeHex) customInput.value = safeHex;
+    if (customInput) customInput.value = safeHex || '#b99b63';
     document.querySelectorAll('[data-bubble-color]').forEach((button) => {
         const selected = button.dataset.bubbleColor.toLowerCase() === safeHex.toLowerCase();
         button.classList.toggle('is-selected', selected);
