@@ -17,6 +17,7 @@ const { normalizeAiResponse } = require('./lib/ai-response');
 const { isSafeGiphyMediaUrl } = require('./lib/gif-validation');
 const { TtlCache } = require('./lib/ttl-cache');
 const { RollingWindowBudget } = require('./lib/rolling-window-budget');
+const { fetchAllowedImageImport, isAllowedImageImportUrl } = require('./lib/safe-image-import');
 const ALLOWED_REACTION_EMOJIS = new Set(require('./public/emoji-data.json').map(([emoji]) => emoji));
 const { GoogleGenAI } = require("@google/genai");
 
@@ -52,6 +53,34 @@ app.get('/api/rtc-config', createRateLimiter({
         })
     });
 });
+
+ // Import direct image URLs copied from supported image hosts when the browser
+// clipboard contains only a URL and the host does not expose CORS to the page.
+app.post('/api/import-image', createRateLimiter({
+    limit: 8,
+    windowMs: 60 * 1000,
+    message: 'Too many image imports. Please wait a moment.'
+}), async (req, res) => {
+    const sourceUrl = typeof req.body?.url === 'string' ? req.body.url : '';
+    if (!isAllowedImageImportUrl(sourceUrl)) {
+        return res.status(400).json({ error: 'That image source is not supported. Copy the image itself or use an image from a supported host.' });
+    }
+    try {
+        const image = await fetchAllowedImageImport(sourceUrl);
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        return res.status(200).type(image.contentType).send(image.body);
+    } catch (error) {
+        const status = error.code === 'IMAGE_TOO_LARGE' ? 413
+            : error.code === 'UNSUPPORTED_IMAGE' ? 415 : 502;
+        return res.status(status).json({
+            error: status === 413 ? 'That image is larger than 5.5 MB.'
+                : status === 415 ? 'That link does not point to a supported image.'
+                : 'The image host could not provide that image. Try Copy Image or another source.'
+        });
+    }
+});
+
 // GIF search is proxied server-side so the GIPHY API key is never exposed to browsers.
 app.get('/api/gifs/search', createRateLimiter({
     limit: 30,
