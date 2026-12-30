@@ -680,41 +680,37 @@ function addMessage(data) {
  */
 document.getElementById('image-btn').onclick = () => document.getElementById('image-input').click();
 
-document.getElementById('image-input').onchange = (event) => {
-    const input = event.target;
-    const file = input.files[0];
+function sendImageFile(file) {
     if (!file) return;
-
     const allowedTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
     if (!allowedTypes.includes(file.type)) {
         alert('Choose a PNG, JPEG, GIF, or WebP image.');
-        input.value = '';
         return;
     }
     // Base64 expands the file by roughly one third; stay below the server's 8 MB data-URL limit.
     if (file.size > 5_500_000) {
         alert('Images must be 5.5 MB or smaller.');
-        input.value = '';
         return;
     }
     if (imageUploadInFlight) {
         alert('An image is still being prepared. Please wait a moment.');
-        input.value = '';
+        return;
+    }
+    if (!socket.connected) {
+        alert('Your chat is reconnecting. Wait until it is connected, then paste the image again.');
+        return;
+    }
+    const imageWaitMs = 2000 - (Date.now() - lastImageUploadAt);
+    if (imageWaitMs > 0) {
+        alert(`Please wait ${Math.ceil(imageWaitMs / 1000)} second(s) before sending another image.`);
         return;
     }
     imageUploadInFlight = true;
-
     const reader = new FileReader();
     reader.onload = () => {
         if (typeof reader.result !== 'string' || reader.result.length > 8_000_000) {
             imageUploadInFlight = false;
             alert('This image is too large to send.');
-            return;
-        }
-        const imageWaitMs = 2000 - (Date.now() - lastImageUploadAt);
-        if (imageWaitMs > 0) {
-            imageUploadInFlight = false;
-            alert(`Please wait ${Math.ceil(imageWaitMs / 1000)} second(s) before sending another image.`);
             return;
         }
         lastImageUploadAt = Date.now();
@@ -726,8 +722,28 @@ document.getElementById('image-input').onchange = (event) => {
         alert('Could not read that image. Please try another file.');
     };
     reader.readAsDataURL(file);
-    input.value = '';
+}
+
+document.getElementById('image-input').onchange = (event) => {
+    sendImageFile(event.target.files?.[0]);
+    event.target.value = '';
 };
+
+// Paste image data directly into the composer (desktop browsers and mobile Safari
+// expose copied image data through ClipboardEvent.clipboardData).
+msgInput.addEventListener('paste', (event) => {
+    const clipboard = event.clipboardData;
+    if (!clipboard) return;
+    const imageItem = Array.from(clipboard.items || []).find((item) =>
+        item.kind === 'file' && /^image\/(?:png|jpeg|gif|webp)$/i.test(item.type)
+    );
+    const file = imageItem?.getAsFile() || Array.from(clipboard.files || []).find((item) =>
+        /^image\/(?:png|jpeg|gif|webp)$/i.test(item.type)
+    );
+    if (!file) return; // Preserve ordinary text paste.
+    event.preventDefault();
+    sendImageFile(file);
+});
 
 /**
  * 4.5 VIDEO CALLING
@@ -1224,6 +1240,11 @@ socket.on('end-call', () => {
 /**
  * 5. CHAT ACTIONS (Save, Leave, Report)
  */
+const headerTools = document.getElementById('header-tools');
+headerTools.addEventListener('click', (event) => {
+    if (event.target.closest('button')) headerTools.open = false;
+});
+
 document.getElementById('save-btn').onclick = () => {
     if (chatHistory.length === 0) return alert("No messages to save yet.");
     const logContent = [
