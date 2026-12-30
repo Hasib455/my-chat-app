@@ -12,7 +12,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="style.css?v=promptly-wallpaper-lifecycle-1">
+    <link rel="stylesheet" href="style.css?v=promptly-glass-attachments-2">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Open appearance settings" title="Appearance">✦</button>
@@ -75,11 +75,11 @@
         <form id="input-area">
             <button id="attachment-toggle" class="input-icon-btn attachment-toggle" type="button" aria-label="Open attachments" aria-haspopup="menu" aria-expanded="false" aria-controls="attachment-menu">＋</button>
             <div id="attachment-menu" class="attachment-menu" role="menu" aria-label="Chat attachments" hidden>
-                <button id="image-btn" type="button" role="menuitem"><span aria-hidden="true">▧</span> Photo</button>
-                <button id="gif-btn" type="button" role="menuitem"><span aria-hidden="true">GIF</span> GIF</button>
-                <button id="record-btn" type="button" role="menuitem"><span aria-hidden="true">🎙</span> Voice note</button>
-                <button id="sticker-btn" type="button" role="menuitem"><span aria-hidden="true">✦</span> Create sticker</button>
-                <button id="emoji-toggle" type="button" role="menuitem"><span aria-hidden="true">☺</span> Emoji catalogue</button>
+                <button id="image-btn" type="button" role="menuitem"><span class="attachment-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span> Photo</button>
+                <button id="gif-btn" type="button" role="menuitem"><span class="attachment-icon gif-icon" aria-hidden="true">GIF</span> GIF</button>
+                <button id="record-btn" type="button" role="menuitem"><span class="attachment-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="13" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"/></svg></span> Voice note</button>
+                <button id="sticker-btn" type="button" role="menuitem"><span class="attachment-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 14.2 9.8 21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/></svg></span> Create sticker</button>
+                <button id="emoji-toggle" type="button" role="menuitem"><span class="attachment-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></span> Emoji catalogue</button>
             </div>
             <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
             <input type="text" id="msg-input" placeholder="Message… type @ for AI" autocomplete="off" aria-label="Write a message">
@@ -228,6 +228,6 @@
 
     <script src="/socket.io/socket.io.js"></script>
     <script src="rtc-signaling.js?v=1"></script>
-    <script src="client.js?v=promptly-wallpaper-lifecycle-1"></script>
+    <script src="client.js?v=promptly-glass-attachments-2"></script>
 </body>
 </html>
