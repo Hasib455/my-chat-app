@@ -1,5 +1,16 @@
 const socket = io();
 
+// A page-close beacon lets the server end the room immediately even when Safari freezes the tab before Socket.IO's heartbeat expires.
+window.addEventListener('pagehide', () => {
+    if (!socket.connected || !navigator.sendBeacon) return;
+    try {
+        const payload = new Blob([JSON.stringify({ socketId: socket.id })], { type: 'application/json' });
+        navigator.sendBeacon('/api/session-close', payload);
+    } catch (error) {
+        console.warn('Could not send session-close beacon:', error.message);
+    }
+});
+
 // State management
 let localStream;
 let peerConnection;
@@ -1812,6 +1823,8 @@ function deriveWallpaperAccent(imageUrl) {
             const canvas = document.createElement('canvas'); canvas.width = 28; canvas.height = 28;
             const context = canvas.getContext('2d', { willReadFrequently: true });
             context.drawImage(image, 0, 0, 28, 28);
+            const ratio = image.naturalWidth / Math.max(1, image.naturalHeight);
+            chatContainer.classList.toggle('wallpaper-portrait-source', ratio < 1.15);
             const pixels = context.getImageData(0, 0, 28, 28).data;
             let red = 0, green = 0, blue = 0, total = 0;
             for (let i = 0; i < pixels.length; i += 4) {
