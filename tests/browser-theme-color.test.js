@@ -52,3 +52,11 @@ test('wallpaper storage accepts browser canvas fallback image formats', () => {
     const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
     assert.ok(client.includes('(?:webp|png|jpeg)'));
 });
+
+test('emoji picker opens on faces first and orders the first row like iOS', () => {
+    const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
+    assert.match(client, /let emojiPickerCategory = 'Smileys & Emotion'/);
+    assert.match(client, /emojiCategoryNames = \[\s*'Smileys & Emotion', 'People & Body'/);
+    assert.match(client, /const iosFaceOrder = \['😀','😃','😄','😁','😆'/);
+    assert.match(client, /emojiPickerCategory = 'Smileys & Emotion';/);
+});

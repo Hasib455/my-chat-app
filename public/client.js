@@ -52,6 +52,32 @@ const msgInput = document.getElementById('msg-input');
 const messagesDiv = document.getElementById('messages');
 const startBtn = document.getElementById('start-btn');
 const partnerNameDisplay = document.getElementById('partner-name');
+let activeReply = null;
+const replyPreview = document.getElementById('reply-preview');
+const replyPreviewSender = document.getElementById('reply-preview-sender');
+const replyPreviewText = document.getElementById('reply-preview-text');
+
+function setReplyTarget(msgElement) {
+    const messageContent = msgElement.querySelector('.message-content');
+    const image = msgElement.querySelector('.message-image-thumb');
+    const audio = msgElement.querySelector('audio');
+    const sender = msgElement.dataset.sender === 'Me' ? 'You' : (msgElement.dataset.sender || 'Them');
+    const text = messageContent?.textContent?.trim() || (image ? '[Image]' : audio ? '[Voice note]' : '[Message]');
+    activeReply = { id: msgElement.id.slice(0, 80), sender: sender.slice(0, 40), text: text.replace(/\s+/g, ' ').slice(0, 180) };
+    replyPreviewSender.textContent = sender;
+    replyPreviewText.textContent = activeReply.text;
+    replyPreview.hidden = false;
+    msgInput.focus();
+}
+
+function clearReplyTarget() {
+    activeReply = null;
+    replyPreview.hidden = true;
+    replyPreviewSender.textContent = '';
+    replyPreviewText.textContent = '';
+}
+
+document.getElementById('reply-preview-cancel').onclick = clearReplyTarget;
 
 // Create and inject the Typing Indicator element below the messages
 const typingDiv = document.createElement('div');
@@ -75,10 +101,83 @@ window.onblur = () => {
 };
 
 /**
- * 2. REACTION SYSTEM
- * A message is only reacted to through its smiley button or a deliberate long-press.
+ * 2. MESSAGE ACTIONS
+ * Long-press (or right-click) a message for Reply, React and Copy.
  */
 let closeActiveReactionMenu = null;
+
+function showMessageActionMenu(event, msgElement) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    if (!msgElement?.isConnected) return;
+    closeActiveReactionMenu?.();
+    const menu = document.createElement('div');
+    menu.className = 'message-action-menu';
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', 'Message actions');
+    const addAction = (label, icon, action) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'message-action-item';
+        const iconNode = document.createElement('span');
+        const labelNode = document.createElement('span');
+        iconNode.setAttribute('aria-hidden', 'true');
+        iconNode.textContent = icon;
+        labelNode.textContent = label;
+        button.append(iconNode, labelNode);
+        button.setAttribute('aria-label', label);
+        button.onclick = async (clickEvent) => {
+            clickEvent.preventDefault();
+            clickEvent.stopPropagation();
+            closeMenu();
+            await action(clickEvent);
+        };
+        menu.appendChild(button);
+    };
+    const messageContent = msgElement.querySelector('.message-content');
+    const image = msgElement.querySelector('.message-image-thumb');
+    const audio = msgElement.querySelector('audio');
+    const content = messageContent?.textContent?.trim() || (image ? '[Image]' : audio ? '[Voice note]' : '[Message]');
+    const sender = msgElement.dataset.sender === 'Me' ? 'You' : (msgElement.dataset.sender || 'Them');
+    addAction('Reply', '↩', () => setReplyTarget(msgElement));
+    addAction('React', '☺', (clickEvent) => showReactionMenu(clickEvent, msgElement));
+    addAction('Copy', '⧉', async () => {
+        const copyText = messageContent?.textContent || (image ? image.alt : audio ? 'Voice note' : '');
+        if (!copyText) return;
+        try { await navigator.clipboard.writeText(copyText); }
+        catch {
+            const fallback = document.createElement('textarea');
+            fallback.value = copyText;
+            fallback.setAttribute('readonly', '');
+            fallback.style.position = 'fixed';
+            fallback.style.opacity = '0';
+            document.body.appendChild(fallback);
+            fallback.select();
+            document.execCommand('copy');
+            fallback.remove();
+        }
+    });
+    document.body.appendChild(menu);
+    const rect = msgElement.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const anchorX = Number.isFinite(event?.clientX) && event.clientX ? event.clientX : rect.left + rect.width / 2;
+    const anchorY = Number.isFinite(event?.clientY) && event.clientY ? event.clientY : rect.top;
+    const left = Math.max(8, Math.min(anchorX - menuRect.width / 2, window.innerWidth - menuRect.width - 8));
+    const above = anchorY - menuRect.height - 10;
+    menu.style.left = left + 'px';
+    menu.style.top = Math.max(8, above >= 8 ? above : Math.min(anchorY + 10, window.innerHeight - menuRect.height - 8)) + 'px';
+    const closeMenu = () => {
+        menu.remove();
+        window.removeEventListener('pointerdown', closeHandler);
+        document.removeEventListener('keydown', keyHandler);
+        if (closeActiveReactionMenu === closeMenu) closeActiveReactionMenu = null;
+    };
+    closeActiveReactionMenu = closeMenu;
+    const closeHandler = (pointerEvent) => { if (!menu.contains(pointerEvent.target)) closeMenu(); };
+    const keyHandler = (keyEvent) => { if (keyEvent.key === 'Escape') closeMenu(); };
+    setTimeout(() => window.addEventListener('pointerdown', closeHandler), 0);
+    document.addEventListener('keydown', keyHandler);
+}
 
 function sendReaction(msgElement, emoji) {
     if (!msgElement?.isConnected || typeof emoji !== 'string') return;
@@ -304,8 +403,68 @@ function openImageViewer(src, alt = 'Shared image') {
     if (typeof src !== 'string' || !src) return;
     imageViewerContent.src = src;
     imageViewerContent.alt = alt;
+    imageViewerDialog.dataset.source = src;
     if (!imageViewerDialog.open) imageViewerDialog.showModal();
 }
+
+document.getElementById('image-viewer-download').onclick = async () => {
+    const src = imageViewerDialog.dataset.source;
+    if (!src) return;
+    try {
+        const response = await fetch(src);
+        if (!response.ok) throw new Error('Image download unavailable');
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = 'promptly-image.' + ((blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg'));
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch {
+        if (src.startsWith('data:image/')) {
+            const link = document.createElement('a');
+            link.href = src;
+            link.download = 'promptly-image.png';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        } else window.open(src, '_blank', 'noopener,noreferrer');
+    }
+};
+document.getElementById('image-viewer-copy').onclick = async () => {
+    const src = imageViewerDialog.dataset.source;
+    if (!src) return;
+    const copyButton = document.getElementById('image-viewer-copy');
+    try {
+        if (src.startsWith('data:image/') && navigator.clipboard?.write && window.ClipboardItem) {
+            const image = new Image();
+            const pngBlob = await new Promise((resolve, reject) => {
+                image.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = image.naturalWidth;
+                    canvas.height = image.naturalHeight;
+                    const context = canvas.getContext('2d');
+                    if (!context) { reject(new Error('Image copy unavailable')); return; }
+                    context.drawImage(image, 0, 0);
+                    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Image copy unavailable')), 'image/png');
+                };
+                image.onerror = () => reject(new Error('Image copy unavailable'));
+                image.src = src;
+            });
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+            copyButton.textContent = 'Image copied';
+        } else {
+            await navigator.clipboard.writeText(src);
+            copyButton.textContent = 'Link copied';
+        }
+        setTimeout(() => { copyButton.textContent = 'Copy'; }, 1600);
+    } catch {
+        copyButton.textContent = 'Use Download';
+        setTimeout(() => { copyButton.textContent = 'Copy'; }, 1800);
+    }
+};
 
 function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
@@ -380,6 +539,16 @@ function addMessage(data) {
             appendChatHistory(`${data.sender} [${timeStr}]: (Unsupported voice note)`);
         }
     } else {
+        if (data.replyTo && typeof data.replyTo === 'object' && typeof data.replyTo.text === 'string') {
+            const quote = document.createElement('div');
+            quote.className = 'message-reply-quote';
+            const quoteSender = document.createElement('strong');
+            quoteSender.textContent = String(data.replyTo.sender || 'Reply').slice(0, 40);
+            const quoteText = document.createElement('span');
+            quoteText.textContent = data.replyTo.text.slice(0, 180);
+            quote.append(quoteSender, quoteText);
+            msgDiv.appendChild(quote);
+        }
         const messageText = document.createElement('div');
         renderMarkdown(messageText, typeof data.text === 'string' ? data.text : '');
         messageText.className = 'message-content';
@@ -402,22 +571,6 @@ function addMessage(data) {
         document.title = `(${unreadCount}) New Message!`;
     }
 
-    // The smiley-plus is the explicit reaction affordance. A normal tap on text does nothing.
-    const reactionTrigger = document.createElement('button');
-    reactionTrigger.type = 'button';
-    reactionTrigger.className = 'reaction-trigger';
-    const reactionFace = document.createElement('span');
-    reactionFace.className = 'reaction-face';
-    reactionFace.textContent = '🙂';
-    const reactionPlus = document.createElement('span');
-    reactionPlus.className = 'reaction-trigger-plus';
-    reactionPlus.textContent = '+';
-    reactionTrigger.append(reactionFace, reactionPlus);
-    reactionTrigger.setAttribute('aria-label', 'Add a reaction to this message');
-    reactionTrigger.title = 'Add reaction';
-    reactionTrigger.onclick = (clickEvent) => showReactionMenu(clickEvent, msgDiv);
-    msgDiv.appendChild(reactionTrigger);
-
     let longPressTimer = null;
     const cancelLongPress = () => {
         clearTimeout(longPressTimer);
@@ -429,7 +582,7 @@ function addMessage(data) {
         msgDiv.classList.add('is-pressing');
         longPressTimer = setTimeout(() => {
             longPressTimer = null;
-            showReactionMenu(pointerEvent, msgDiv);
+            showMessageActionMenu(pointerEvent, msgDiv);
             msgDiv.classList.remove('is-pressing');
         }, 520);
     });
@@ -440,7 +593,7 @@ function addMessage(data) {
         if (contextEvent.target.closest('button, a, input, audio')) return;
         contextEvent.preventDefault();
         cancelLongPress();
-        showReactionMenu(contextEvent, msgDiv);
+        showMessageActionMenu(contextEvent, msgDiv);
     });
 
     // Smart Auto-Scroll Calculation
@@ -697,12 +850,13 @@ const emojiPickerStatus = document.getElementById('emoji-picker-status');
 let emojiCatalogue = null;
 let emojiCataloguePromise = null;
 let emojiPickerContext = null;
-let emojiPickerCategory = 'All';
+let emojiPickerCategory = 'Smileys & Emotion';
 let emojiPickerLimit = 120;
 const emojiCategoryNames = [
-    'All', 'Smileys & Emotion', 'People & Body', 'Animals & Nature',
-    'Food & Drink', 'Travel & Places', 'Activities', 'Objects', 'Symbols', 'Flags'
+    'Smileys & Emotion', 'People & Body', 'Animals & Nature', 'Food & Drink',
+    'Activities', 'Travel & Places', 'Objects', 'Symbols', 'Flags', 'All'
 ];
+const iosFaceOrder = ['😀','😃','😄','😁','😆','😅','😂','🤣','🥲','☺️','😊','😇','🙂','🙃','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🥸','🤩','🥳','😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','🫣','🤗','🫡','🤔','🫢','🤭','🤫','🤥','😶','😐','😑','😬','🫨','🫠','🙄','😯','😦','😧','😮','😲','🥱','😴','🤤','😪','😵','😵‍💫','🫥','🤐','🥴','🤢','🤮','🤧','😷','🤒','🤕','🤑','🤠','😈','👿','👹','👺','🤡','💩','👻','💀','☠️','👽','👾','🤖','🎃'];
 
 async function loadEmojiCatalogue() {
     if (emojiCatalogue) return emojiCatalogue;
@@ -746,6 +900,10 @@ function renderEmojiPicker() {
         const matchesSearch = !query || item[1].includes(query) || item[3].includes(query);
         return matchesCategory && matchesSearch;
     });
+    if (emojiPickerCategory === 'Smileys & Emotion' && !query) {
+        const priority = new Map(iosFaceOrder.map((emoji, index) => [emoji, index]));
+        filtered.sort((a, b) => (priority.get(a[0]) ?? 10000) - (priority.get(b[0]) ?? 10000));
+    }
     emojiPickerGrid.replaceChildren();
     filtered.slice(0, emojiPickerLimit).forEach((item) => {
         const button = document.createElement('button');
@@ -779,7 +937,7 @@ function renderEmojiPicker() {
 
 async function openEmojiPicker(mode = 'message', target = null) {
     emojiPickerContext = { mode, target };
-    emojiPickerCategory = 'All';
+    emojiPickerCategory = 'Smileys & Emotion';
     emojiPickerLimit = 120;
     emojiPickerSearch.value = '';
     emojiPickerGrid.replaceChildren();
@@ -1194,8 +1352,9 @@ const attemptSendMessage = () => {
             hideAiMentionMenu();
             return;
         }
-        socket.emit('send-message', { type: 'text', text });
+        socket.emit('send-message', { type: 'text', text, ...(activeReply ? { replyTo: activeReply } : {}) });
         msgInput.value = '';
+        clearReplyTarget();
     }
 };
 
@@ -1212,6 +1371,7 @@ socket.on('match-error', (data) => {
 });
 
 socket.on('chat-started', (data) => {
+    clearReplyTarget();
     setupDiv.style.display = 'none';
     chatContainer.style.display = 'flex';
 
@@ -1473,6 +1633,7 @@ document.querySelectorAll('[data-close-dialog]').forEach((button) => {
 });
 imageViewerDialog.addEventListener('close', () => {
     imageViewerContent.removeAttribute('src');
+    delete imageViewerDialog.dataset.source;
 });
 
 const wallpaperInput = document.getElementById('wallpaper-input');
