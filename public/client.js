@@ -52,6 +52,32 @@ const msgInput = document.getElementById('msg-input');
 const messagesDiv = document.getElementById('messages');
 const startBtn = document.getElementById('start-btn');
 const partnerNameDisplay = document.getElementById('partner-name');
+let activeReply = null;
+const replyPreview = document.getElementById('reply-preview');
+const replyPreviewSender = document.getElementById('reply-preview-sender');
+const replyPreviewText = document.getElementById('reply-preview-text');
+
+function setReplyTarget(msgElement) {
+    const messageContent = msgElement.querySelector('.message-content');
+    const image = msgElement.querySelector('.message-image-thumb');
+    const audio = msgElement.querySelector('audio');
+    const sender = msgElement.dataset.sender === 'Me' ? 'You' : (msgElement.dataset.sender || 'Them');
+    const text = messageContent?.textContent?.trim() || (image ? '[Image]' : audio ? '[Voice note]' : '[Message]');
+    activeReply = { id: msgElement.id.slice(0, 80), sender: sender.slice(0, 40), text: text.replace(/\s+/g, ' ').slice(0, 180) };
+    replyPreviewSender.textContent = sender;
+    replyPreviewText.textContent = activeReply.text;
+    replyPreview.hidden = false;
+    msgInput.focus();
+}
+
+function clearReplyTarget() {
+    activeReply = null;
+    replyPreview.hidden = true;
+    replyPreviewSender.textContent = '';
+    replyPreviewText.textContent = '';
+}
+
+document.getElementById('reply-preview-cancel').onclick = clearReplyTarget;
 
 // Create and inject the Typing Indicator element below the messages
 const typingDiv = document.createElement('div');
@@ -113,13 +139,7 @@ function showMessageActionMenu(event, msgElement) {
     const audio = msgElement.querySelector('audio');
     const content = messageContent?.textContent?.trim() || (image ? '[Image]' : audio ? '[Voice note]' : '[Message]');
     const sender = msgElement.dataset.sender === 'Me' ? 'You' : (msgElement.dataset.sender || 'Them');
-    addAction('Reply', '↩', () => {
-        const quote = content.replace(/\s+/g, ' ').slice(0, 180);
-        msgInput.value = '↪ ' + sender + ': ' + quote + '  |  ' + msgInput.value;
-        msgInput.focus();
-        msgInput.setSelectionRange(msgInput.value.length, msgInput.value.length);
-        msgInput.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    addAction('Reply', '↩', () => setReplyTarget(msgElement));
     addAction('React', '☺', (clickEvent) => showReactionMenu(clickEvent, msgElement));
     addAction('Copy', '⧉', async () => {
         const copyText = messageContent?.textContent || (image ? image.alt : audio ? 'Voice note' : '');
@@ -519,6 +539,16 @@ function addMessage(data) {
             appendChatHistory(`${data.sender} [${timeStr}]: (Unsupported voice note)`);
         }
     } else {
+        if (data.replyTo && typeof data.replyTo === 'object' && typeof data.replyTo.text === 'string') {
+            const quote = document.createElement('div');
+            quote.className = 'message-reply-quote';
+            const quoteSender = document.createElement('strong');
+            quoteSender.textContent = String(data.replyTo.sender || 'Reply').slice(0, 40);
+            const quoteText = document.createElement('span');
+            quoteText.textContent = data.replyTo.text.slice(0, 180);
+            quote.append(quoteSender, quoteText);
+            msgDiv.appendChild(quote);
+        }
         const messageText = document.createElement('div');
         renderMarkdown(messageText, typeof data.text === 'string' ? data.text : '');
         messageText.className = 'message-content';
@@ -1322,8 +1352,9 @@ const attemptSendMessage = () => {
             hideAiMentionMenu();
             return;
         }
-        socket.emit('send-message', { type: 'text', text });
+        socket.emit('send-message', { type: 'text', text, ...(activeReply ? { replyTo: activeReply } : {}) });
         msgInput.value = '';
+        clearReplyTarget();
     }
 };
 
