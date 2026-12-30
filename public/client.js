@@ -241,6 +241,22 @@ function trimRenderedMedia() {
     }
 }
 
+/** Validate GIPHY media URLs before rendering untrusted chat messages. */
+function isSafeGiphyMediaUrl(value) {
+    if (typeof value !== 'string' || value.length > 2048) return false;
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' &&
+            /^media\d*\.giphy\.com$/i.test(url.hostname) &&
+            url.port === '' &&
+            url.username === '' &&
+            url.password === '' &&
+            url.pathname.toLowerCase().endsWith('.gif');
+    } catch {
+        return false;
+    }
+}
+
 function addMessage(data) {
     const side = data.sender === 'Me' ? 'me' : 'stranger';
     const msgDiv = document.createElement('div');
@@ -269,15 +285,7 @@ function addMessage(data) {
             appendChatHistory(`${data.sender} [${timeStr}]: (Unsupported image)`);
         }
     } else if (data.type === 'gif') {
-        let safeGif = false;
-        try {
-            const gifUrl = new URL(data.text);
-            safeGif = gifUrl.protocol === 'https:' &&
-                /^media\\d*\\.giphy\\.com$/i.test(gifUrl.hostname) &&
-                gifUrl.port === '' && gifUrl.username === '' && gifUrl.password === '' &&
-                gifUrl.pathname.toLowerCase().endsWith('.gif');
-        } catch { safeGif = false; }
-        if (safeGif) {
+        if (isSafeGiphyMediaUrl(data.text)) {
             const img = document.createElement('img');
             img.src = data.text;
             img.alt = 'GIF shared in chat';
