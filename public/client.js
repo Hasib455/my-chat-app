@@ -1371,6 +1371,7 @@ socket.on('match-error', (data) => {
 });
 
 socket.on('chat-started', (data) => {
+    clearReplyTarget();
     setupDiv.style.display = 'none';
     chatContainer.style.display = 'flex';
 
