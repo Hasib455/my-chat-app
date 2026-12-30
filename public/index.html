@@ -12,7 +12,7 @@
     <meta name="description" content="Promptly — meet someone new and start a conversation.">
     <title>Promptly</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="style.css?v=promptly-mobile-ux-1">
+    <link rel="stylesheet" href="style.css?v=promptly-mobile-ux-2">
 </head>
 <body data-theme="dark">
     <button id="theme-toggle" type="button" aria-label="Open appearance settings" title="Appearance">✦</button>
@@ -64,17 +64,6 @@
         </dialog>
 
         <section id="messages" aria-live="polite" aria-label="Chat messages"></section>
-        <div id="emoji-bar" aria-label="Quick emoji">
-            <button type="button" aria-label="Insert smiling face">😊</button>
-            <button type="button" aria-label="Insert laughing face">😂</button>
-            <button type="button" aria-label="Insert heart">❤️</button>
-            <button type="button" aria-label="Insert thumbs up">👍</button>
-            <button type="button" aria-label="Insert fire">🔥</button>
-            <button type="button" aria-label="Insert sparkle">✨</button>
-            <button type="button" aria-label="Insert surprised face">😮</button>
-            <button type="button" aria-label="Insert sad face">😢</button>
-        </div>
-
         <form id="input-area">
             <button id="attachment-toggle" class="input-icon-btn attachment-toggle" type="button" aria-label="Open attachments" aria-haspopup="menu" aria-expanded="false" aria-controls="attachment-menu">＋</button>
             <div id="attachment-menu" class="attachment-menu" role="menu" aria-label="Chat attachments" hidden>
@@ -82,6 +71,17 @@
                 <button id="gif-btn" type="button" role="menuitem"><span aria-hidden="true">GIF</span> GIF</button>
                 <button id="record-btn" type="button" role="menuitem"><span aria-hidden="true">🎙</span> Voice note</button>
                 <button id="sticker-btn" type="button" role="menuitem"><span aria-hidden="true">✦</span> Create sticker</button>
+                <button id="emoji-toggle" type="button" role="menuitem" aria-controls="emoji-bar" aria-expanded="false"><span aria-hidden="true">☺</span> Emoji</button>
+                <div id="emoji-bar" class="attachment-emoji-grid" role="group" aria-label="Quick emoji" hidden>
+                    <button type="button" role="menuitem" aria-label="Insert smiling face">😊</button>
+                    <button type="button" role="menuitem" aria-label="Insert laughing face">😂</button>
+                    <button type="button" role="menuitem" aria-label="Insert heart">❤️</button>
+                    <button type="button" role="menuitem" aria-label="Insert thumbs up">👍</button>
+                    <button type="button" role="menuitem" aria-label="Insert fire">🔥</button>
+                    <button type="button" role="menuitem" aria-label="Insert sparkle">✨</button>
+                    <button type="button" role="menuitem" aria-label="Insert surprised face">😮</button>
+                    <button type="button" role="menuitem" aria-label="Insert sad face">😢</button>
+                </div>
             </div>
             <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
             <input type="text" id="msg-input" placeholder="Message… type @ for AI" autocomplete="off" aria-label="Write a message">
