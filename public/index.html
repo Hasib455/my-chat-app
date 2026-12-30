@@ -64,6 +64,10 @@
         </dialog>
 
         <section id="messages" aria-live="polite" aria-label="Chat messages"></section>
+        <div id="reply-preview" class="reply-preview" hidden>
+            <div class="reply-preview-copy"><span>REPLYING TO</span><strong id="reply-preview-sender"></strong><p id="reply-preview-text"></p></div>
+            <button id="reply-preview-cancel" type="button" aria-label="Cancel reply">×</button>
+        </div>
         <form id="input-area">
             <button id="attachment-toggle" class="input-icon-btn attachment-toggle" type="button" aria-label="Open attachments" aria-haspopup="menu" aria-expanded="false" aria-controls="attachment-menu">＋</button>
             <div id="attachment-menu" class="attachment-menu" role="menu" aria-label="Chat attachments" hidden>
