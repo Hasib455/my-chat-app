@@ -146,7 +146,7 @@ function showReactionMenu(event, msgElement) {
         const originalClick = button.onclick;
         button.onclick = (clickEvent) => {
             originalClick?.(clickEvent);
-            if (button.classList.contains('reaction-option') && !button.classList.contains('reaction-more-option')) closeMenu();
+            closeMenu();
         };
     });
     setTimeout(() => window.addEventListener('pointerdown', closeHandler), 0);
