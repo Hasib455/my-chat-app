@@ -604,7 +604,21 @@ attachmentToggle.onclick = () => {
     const willOpen = attachmentMenu.hidden;
     attachmentMenu.hidden = !willOpen;
     attachmentToggle.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) attachmentMenu.querySelector('[role="menuitem"]')?.focus();
 };
+attachmentMenu.addEventListener('keydown', (event) => {
+    const items = [...attachmentMenu.querySelectorAll('[role="menuitem]:not(:disabled)')];
+    if (!items.length) return;
+    const currentIndex = items.indexOf(document.activeElement);
+    let nextIndex;
+    if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % items.length;
+    else if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + items.length) % items.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = items.length - 1;
+    else return;
+    event.preventDefault();
+    items[nextIndex].focus();
+});
 attachmentMenu.addEventListener('click', (event) => {
     if (event.target.closest('[role="menuitem"]')) closeAttachmentMenu();
 });
