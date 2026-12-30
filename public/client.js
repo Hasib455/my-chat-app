@@ -1294,10 +1294,25 @@ socket.on('end-call', () => {
 /**
  * 5. CHAT ACTIONS (Save, Leave, Report)
  */
-const headerTools = document.getElementById('header-tools');
-headerTools.addEventListener('click', (event) => {
-    if (event.target.closest('button')) headerTools.open = false;
+const headerToolsToggle = document.getElementById('header-tools-toggle');
+const headerToolsMenu = document.getElementById('header-tools-menu');
+function closeHeaderTools() {
+    if (headerToolsMenu.matches(':popover-open')) headerToolsMenu.hidePopover();
+    headerToolsToggle.setAttribute('aria-expanded', 'false');
+}
+headerToolsToggle.addEventListener('click', () => {
+    if (headerToolsMenu.matches(':popover-open')) { closeHeaderTools(); return; }
+    const anchor = headerToolsToggle.getBoundingClientRect();
+    headerToolsMenu.style.position = 'fixed';
+    headerToolsMenu.style.top = Math.min(window.innerHeight - 190, anchor.bottom + 9) + 'px';
+    headerToolsMenu.style.left = Math.max(12, Math.min(window.innerWidth - 208, anchor.right - 196)) + 'px';
+    headerToolsMenu.showPopover();
+    headerToolsToggle.setAttribute('aria-expanded', 'true');
 });
+headerToolsMenu.addEventListener('click', (event) => { if (event.target.closest('button')) closeHeaderTools(); });
+headerToolsMenu.addEventListener('toggle', () => headerToolsToggle.setAttribute('aria-expanded', String(headerToolsMenu.matches(':popover-open'))));
+window.addEventListener('resize', closeHeaderTools, { passive: true });
+window.addEventListener('scroll', closeHeaderTools, { passive: true, capture: true });
 
 document.getElementById('save-btn').onclick = () => {
     if (chatHistory.length === 0) return alert("No messages to save yet.");
@@ -1783,12 +1798,37 @@ function applyWallpaper(imageUrl) {
     if (!validUrl) {
         chatSurface.classList.remove('has-wallpaper');
         chatSurface.style.removeProperty('--user-wallpaper');
+        chatSurface.style.removeProperty('--wallpaper-accent-rgb');
         return;
     }
     chatSurface.style.setProperty('--user-wallpaper', `url("${imageUrl}")`);
     chatSurface.classList.add('has-wallpaper');
+    deriveWallpaperAccent(imageUrl);
 }
-
+function deriveWallpaperAccent(imageUrl) {
+    const image = new Image();
+    image.onload = () => {
+        try {
+            const canvas = document.createElement('canvas'); canvas.width = 28; canvas.height = 28;
+            const context = canvas.getContext('2d', { willReadFrequently: true });
+            context.drawImage(image, 0, 0, 28, 28);
+            const pixels = context.getImageData(0, 0, 28, 28).data;
+            let red = 0, green = 0, blue = 0, total = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+                const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+                const max = Math.max(r, g, b), min = Math.min(r, g, b);
+                const saturation = max ? (max - min) / max : 0;
+                const luminance = (r * .2126 + g * .7152 + b * .0722) / 255;
+                const weight = (.2 + saturation * 1.8) * (.35 + (1 - Math.abs(luminance - .52)) * .65);
+                red += r * weight; green += g * weight; blue += b * weight; total += weight;
+            }
+            if (!total) return;
+            const rgb = [red, green, blue].map(value => Math.round(value / total)).join(' ');
+            chatContainer.style.setProperty('--wallpaper-accent-rgb', rgb);
+        } catch (error) { console.warn('Could not sample wallpaper accent:', error.message); }
+    };
+    image.src = imageUrl;
+}
 function openWallpaperDatabase() {
     return new Promise((resolve, reject) => {
         if (!('indexedDB' in window)) return reject(new Error('Local image storage is unavailable.'));
