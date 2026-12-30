@@ -39,3 +39,12 @@ test('room cleanup safely handles a room with no connected participants', () => 
         sockets
     }));
 });
+
+test('all room-ending paths use the shared participant cleanup', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+
+    assert.match(server, /require\('\.\/lib\/room-cleanup'\)/);
+    assert.equal((server.match(/leaveRoomParticipants\(/g) || []).length, 3);
+});
