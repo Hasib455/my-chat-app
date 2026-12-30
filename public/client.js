@@ -1165,7 +1165,7 @@ function applyPalette(palette) {
 }
 
 function applyWallpaper(dataUrl) {
-    if (typeof dataUrl !== 'string' || !/^data:image\/webp;base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 1_500_000) {
+    if (typeof dataUrl !== 'string' || !/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 1_500_000) {
         document.body.classList.remove('has-wallpaper');
         document.body.style.removeProperty('--user-wallpaper');
         return;
