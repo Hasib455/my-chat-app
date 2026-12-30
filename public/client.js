@@ -1275,6 +1275,33 @@ function applyPalette(palette) {
     syncBrowserThemeColor();
 }
 
+function applyMessageBubbleColor(hex) {
+    const safeHex = typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex) ? hex : '';
+    const customInput = document.getElementById('bubble-custom-colour');
+    if (customInput && safeHex) customInput.value = safeHex;
+    document.querySelectorAll('[data-bubble-color]').forEach((button) => {
+        const selected = button.dataset.bubbleColor.toLowerCase() === safeHex.toLowerCase();
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
+    if (!safeHex) {
+        document.body.style.removeProperty('--bubble-me');
+        document.body.style.removeProperty('--bubble-me-border');
+        document.body.style.removeProperty('--bubble-me-text');
+        localStorage.removeItem('Promptly-bubble-color');
+        return;
+    }
+    const red = parseInt(safeHex.slice(1, 3), 16);
+    const green = parseInt(safeHex.slice(3, 5), 16);
+    const blue = parseInt(safeHex.slice(5, 7), 16);
+    const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+    const textColour = luminance > 0.68 ? '#18202a' : '#ffffff';
+    document.body.style.setProperty('--bubble-me', `linear-gradient(135deg,rgba(${red},${green},${blue},.52),rgba(${red},${green},${blue},.28))`);
+    document.body.style.setProperty('--bubble-me-border', `rgba(${red},${green},${blue},.68)`);
+    document.body.style.setProperty('--bubble-me-text', textColour);
+    localStorage.setItem('Promptly-bubble-color', safeHex);
+}
+
 function applyWallpaper(dataUrl) {
     if (typeof dataUrl !== 'string' || !/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 1_500_000) {
         document.body.classList.remove('has-wallpaper');
@@ -1287,6 +1314,7 @@ function applyWallpaper(dataUrl) {
 
 applyThemeMode(localStorage.getItem('Promptly-theme'));
 applyPalette(localStorage.getItem('Promptly-palette') || 'atelier');
+applyMessageBubbleColor(localStorage.getItem('Promptly-bubble-color') || '');
 const savedWallpaper = localStorage.getItem('Promptly-wallpaper');
 if (savedWallpaper) applyWallpaper(savedWallpaper);
 
@@ -1296,6 +1324,12 @@ themeModeToggle.onclick = () => applyThemeMode(
 );
 document.querySelectorAll('[data-palette-choice]').forEach((button) => {
     button.addEventListener('click', () => applyPalette(button.dataset.paletteChoice));
+});
+document.querySelectorAll('[data-bubble-color]').forEach((button) => {
+    button.addEventListener('click', () => applyMessageBubbleColor(button.dataset.bubbleColor));
+});
+document.getElementById('bubble-custom-colour').addEventListener('input', (event) => {
+    applyMessageBubbleColor(event.target.value);
 });
 document.querySelectorAll('[data-close-dialog]').forEach((button) => {
     button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog)?.close());
