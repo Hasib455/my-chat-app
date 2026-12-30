@@ -1099,12 +1099,27 @@ const themeToggle = document.getElementById('theme-toggle');
 const appearanceDialog = document.getElementById('appearance-dialog');
 const themeModeToggle = document.getElementById('theme-mode-toggle');
 const allowedPalettes = new Set(['atelier', 'midnight', 'aurora', 'rose', 'forest']);
+const browserThemeColor = document.querySelector('meta[name="theme-color"]');
+const browserThemeColors = {
+    atelier: { dark: '#090a0d', light: '#eef1f8' },
+    midnight: { dark: '#080e1d', light: '#edf2fc' },
+    aurora: { dark: '#071313', light: '#edf6f3' },
+    rose: { dark: '#170d17', light: '#f8eff3' },
+    forest: { dark: '#0d140e', light: '#f0f4ed' }
+};
+
+function syncBrowserThemeColor() {
+    const palette = allowedPalettes.has(document.body.dataset.palette) ? document.body.dataset.palette : 'atelier';
+    const mode = document.body.dataset.theme === 'light' ? 'light' : 'dark';
+    browserThemeColor?.setAttribute('content', browserThemeColors[palette][mode]);
+}
 
 function applyThemeMode(mode) {
     const safeMode = mode === 'light' ? 'light' : 'dark';
     document.body.setAttribute('data-theme', safeMode);
     localStorage.setItem('Promptly-theme', safeMode);
     themeModeToggle.textContent = safeMode === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
+    syncBrowserThemeColor();
 }
 
 function applyPalette(palette) {
@@ -1116,6 +1131,7 @@ function applyPalette(palette) {
         button.classList.toggle('is-selected', selected);
         button.setAttribute('aria-pressed', String(selected));
     });
+    syncBrowserThemeColor();
 }
 
 function applyWallpaper(dataUrl) {
