@@ -12,7 +12,7 @@ const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImag
 const { allowRateLimitedEvent, allowRateLimitedBurst } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
 const { leaveRoomParticipants } = require('./lib/room-cleanup');
-const { buildVerifiedReply } = require('./lib/reply-validation');
+const { buildVerifiedReply, recordRoomMessageDetails } = require('./lib/reply-validation');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { normalizeAiResponse } = require('./lib/ai-response');
@@ -497,21 +497,18 @@ io.on('connection', (socket) => {
         } else if (data.text.length > 4000) {
             return;
         }
-        const replyTo = buildVerifiedReply(data.replyTo, roomMessageDetails.get(roomId));
+        const messageDetails = roomMessageDetails.get(roomId);
+        const replyTo = buildVerifiedReply(data.replyTo, messageDetails);
         const message = { id: randomUUID(), type: messageType, text: data.text, ...(replyTo ? { replyTo } : {}) };
         if (messageType === 'text') {
             const owners = roomMessageOwners.get(roomId) || new Map();
             owners.set(message.id, socket.id);
             while (owners.size > 200) owners.delete(owners.keys().next().value);
             roomMessageOwners.set(roomId, owners);
-
-            messageDetails.set(message.id, {
-                sender: users[socket.id] || 'Stranger',
-                text: data.text.slice(0, 4000)
-            });
-            while (messageDetails.size > 200) messageDetails.delete(messageDetails.keys().next().value);
-            roomMessageDetails.set(roomId, messageDetails);
         }
+        const previewText = messageType === 'text' ? data.text
+            : messageType === 'image' ? '[Image]' : '[GIF]';
+        recordRoomMessageDetails(messageDetails, message, users[socket.id] || 'Stranger', previewText);
         socket.emit('receive-message', { ...message, sender: 'Me' });
         socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
 
@@ -819,6 +816,10 @@ ${userQuery}`;
         if (!allowRateLimitedEvent(socket.data, 'lastVoiceNoteAt', 2000)) return;
         if (roomId && data && isSafeAudioDataUrl(data.blob)) {
             const message = { id: randomUUID(), type: 'audio', text: data.blob };
+            recordRoomMessageDetails(
+                roomMessageDetails.get(roomId), message,
+                users[socket.id] || 'Stranger', '[Voice note]'
+            );
             socket.emit('receive-message', { ...message, sender: 'Me' });
             socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
         }
