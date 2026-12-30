@@ -433,37 +433,53 @@ document.getElementById('image-viewer-download').onclick = async () => {
         } else window.open(src, '_blank', 'noopener,noreferrer');
     }
 };
+async function imageSourceToPngBlob(src) {
+    const response = await fetch(src, { mode: 'cors', credentials: 'omit' });
+    if (!response.ok) throw new Error('Image could not be loaded for copying.');
+    const sourceBlob = await response.blob();
+    const objectUrl = URL.createObjectURL(sourceBlob);
+    try {
+        const image = new Image();
+        image.src = objectUrl;
+        if (typeof image.decode === 'function') await image.decode();
+        else await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error('Image decoding failed.')); });
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Image copy is unavailable.');
+        context.drawImage(image, 0, 0);
+        return await new Promise((resolve, reject) => {
+            canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Image conversion failed.')), 'image/png');
+        });
+    } finally { URL.revokeObjectURL(objectUrl); }
+}
 document.getElementById('image-viewer-copy').onclick = async () => {
     const src = imageViewerDialog.dataset.source;
     if (!src) return;
     const copyButton = document.getElementById('image-viewer-copy');
+    const originalTitle = 'Copy image';
     try {
-        if (src.startsWith('data:image/') && navigator.clipboard?.write && window.ClipboardItem) {
-            const image = new Image();
-            const pngBlob = await new Promise((resolve, reject) => {
-                image.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = image.naturalWidth;
-                    canvas.height = image.naturalHeight;
-                    const context = canvas.getContext('2d');
-                    if (!context) { reject(new Error('Image copy unavailable')); return; }
-                    context.drawImage(image, 0, 0);
-                    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Image copy unavailable')), 'image/png');
-                };
-                image.onerror = () => reject(new Error('Image copy unavailable'));
-                image.src = src;
-            });
-            await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
-            copyButton.textContent = 'Image copied';
-        } else {
-            await navigator.clipboard.writeText(src);
-            copyButton.textContent = 'Link copied';
-        }
-        setTimeout(() => { copyButton.textContent = 'Copy'; }, 1600);
+        if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error('Image clipboard is not supported in this browser.');
+        // Begin the clipboard write during the original tap; ClipboardItem accepts a Blob promise.
+        const pngBlobPromise = imageSourceToPngBlob(src);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlobPromise })]);
+        copyButton.title = 'Image copied';
+        copyButton.setAttribute('aria-label', 'Image copied');
     } catch {
-        copyButton.textContent = 'Use Download';
-        setTimeout(() => { copyButton.textContent = 'Copy'; }, 1800);
+        try {
+            await navigator.clipboard.writeText(src);
+            copyButton.title = 'Image link copied (image paste is not supported here)';
+            copyButton.setAttribute('aria-label', 'Image link copied');
+        } catch {
+            copyButton.title = 'Use Download to save this image';
+            copyButton.setAttribute('aria-label', 'Image copy unavailable; use download');
+        }
     }
+    setTimeout(() => {
+        copyButton.title = originalTitle;
+        copyButton.setAttribute('aria-label', originalTitle);
+    }, 1800);
 };
 
 function addMessage(data) {
@@ -564,6 +580,13 @@ function addMessage(data) {
     timestamp.style.opacity = '0.6';
     timestamp.textContent = timeStr;
     msgDiv.appendChild(timestamp);
+    if (side === 'me' && data.type !== 'image' && data.type !== 'gif' && data.type !== 'audio') {
+        const deliveryStatus = document.createElement('span');
+        deliveryStatus.className = 'message-status';
+        deliveryStatus.textContent = 'Sent';
+        deliveryStatus.setAttribute('aria-label', 'Message sent');
+        msgDiv.appendChild(deliveryStatus);
+    }
 
     // Unread Count logic
     if (!isFocused && side === 'stranger') {
@@ -1214,9 +1237,18 @@ document.getElementById('save-btn').onclick = () => {
 };
 
 document.getElementById('leave-btn').onclick = () => {
-    if (confirm("Are you sure you want to disconnect? The chat history will be lost unless saved.")) {
+    const leaveButton = document.getElementById('leave-btn');
+    leaveButton.disabled = true;
+    leaveButton.setAttribute('aria-label', 'Leaving chat');
+    if (!socket.connected) { location.reload(); return; }
+    let finished = false;
+    const finishLeaving = () => {
+        if (finished) return;
+        finished = true;
         location.reload();
-    }
+    };
+    socket.emit('leave-chat', () => finishLeaving());
+    setTimeout(finishLeaving, 700);
 };
 
 const reportDialog = document.getElementById('report-dialog');
@@ -1435,8 +1467,30 @@ socket.on('chat-started', (data) => {
     chatHistoryTrimmed = false;
 });
 
+const pendingSeenMessageIds = new Set();
+function markMessageSeen(messageId) {
+    if (typeof messageId !== 'string' || !messageId) return;
+    socket.emit('message-seen', { messageId });
+    pendingSeenMessageIds.delete(messageId);
+}
 socket.on('receive-message', (data) => {
     addMessage(data);
+    if (data?.sender !== 'Me' && data?.type === 'text' && data?.id) {
+        if (document.visibilityState === 'visible') markMessageSeen(data.id);
+        else pendingSeenMessageIds.add(data.id);
+    }
+});
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !pendingSeenMessageIds.size) return;
+    for (const messageId of pendingSeenMessageIds) markMessageSeen(messageId);
+});
+socket.on('message-seen', (data) => {
+    const message = typeof data?.messageId === 'string' ? document.getElementById(data.messageId) : null;
+    const status = message?.querySelector('.message-status');
+    if (!status) return;
+    status.textContent = 'Seen';
+    status.setAttribute('aria-label', 'Message seen');
+    message.classList.add('is-seen');
 });
 
 socket.on('receive-reaction', (data) => {
@@ -1510,7 +1564,6 @@ socket.on('connect_error', () => {
 });
 
 socket.on('partner-left', () => {
-    alert("The stranger has disconnected.");
     location.reload();
 });
 
@@ -1632,23 +1685,96 @@ function applyMessageBubbleColor(hex) {
     localStorage.setItem('Promptly-bubble-color', safeHex);
 }
 
-function applyWallpaper(dataUrl) {
+let wallpaperObjectUrl = null;
+function applyWallpaper(imageUrl) {
     const chatSurface = document.getElementById('chat-container');
     if (!chatSurface) return;
-    if (typeof dataUrl !== 'string' || !/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(dataUrl) || dataUrl.length > 1_800_000) {
+    const validUrl = typeof imageUrl === 'string' &&
+        (imageUrl.startsWith('blob:') ||
+            (/^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(imageUrl) && imageUrl.length <= 12_000_000));
+    if (!validUrl) {
         chatSurface.classList.remove('has-wallpaper');
         chatSurface.style.removeProperty('--user-wallpaper');
         return;
     }
-    chatSurface.style.setProperty('--user-wallpaper', `url("${dataUrl}")`);
+    chatSurface.style.setProperty('--user-wallpaper', `url("${imageUrl}")`);
     chatSurface.classList.add('has-wallpaper');
 }
 
+function openWallpaperDatabase() {
+    return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('Local image storage is unavailable.'));
+        const request = indexedDB.open('PromptlyLocalMedia', 1);
+        request.onupgradeneeded = () => {
+            if (!request.result.objectStoreNames.contains('settings')) request.result.createObjectStore('settings');
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('Could not open local image storage.'));
+        request.onblocked = () => reject(new Error('Local image storage is busy. Close other Promptly tabs and retry.'));
+    });
+}
+async function saveWallpaperBlob(blob) {
+    const db = await openWallpaperDatabase();
+    try {
+        await new Promise((resolve, reject) => {
+            const transaction = db.transaction('settings', 'readwrite');
+            transaction.objectStore('settings').put(blob, 'wallpaper');
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error || new Error('Could not save the background image.'));
+            transaction.onabort = () => reject(transaction.error || new Error('Background image storage was interrupted.'));
+        });
+    } finally { db.close(); }
+}
+async function loadWallpaperBlob() {
+    const db = await openWallpaperDatabase();
+    try {
+        return await new Promise((resolve, reject) => {
+            const request = db.transaction('settings', 'readonly').objectStore('settings').get('wallpaper');
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error || new Error('Could not read the saved background image.'));
+        });
+    } finally { db.close(); }
+}
+async function removeSavedWallpaper() {
+    const db = await openWallpaperDatabase();
+    try {
+        await new Promise((resolve, reject) => {
+            const transaction = db.transaction('settings', 'readwrite');
+            transaction.objectStore('settings').delete('wallpaper');
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error || new Error('Could not remove the background image.'));
+        });
+    } finally { db.close(); }
+}
+async function restoreSavedWallpaper() {
+    try {
+        const savedBlob = await loadWallpaperBlob();
+        if (savedBlob instanceof Blob && savedBlob.type.startsWith('image/')) {
+            if (wallpaperObjectUrl) URL.revokeObjectURL(wallpaperObjectUrl);
+            wallpaperObjectUrl = URL.createObjectURL(savedBlob);
+            applyWallpaper(wallpaperObjectUrl);
+            return;
+        }
+    } catch (error) {
+        console.warn('Could not restore Promptly background image:', error.message);
+    }
+    // Migrate backgrounds saved by older releases out of the small localStorage quota.
+    try {
+        const legacyDataUrl = localStorage.getItem('Promptly-wallpaper');
+        if (legacyDataUrl) {
+            applyWallpaper(legacyDataUrl);
+            const response = await fetch(legacyDataUrl);
+            await saveWallpaperBlob(await response.blob());
+            localStorage.removeItem('Promptly-wallpaper');
+        }
+    } catch (error) {
+        console.warn('Legacy Promptly background could not be migrated:', error.message);
+    }
+}
 applyThemeMode(localStorage.getItem('Promptly-theme'));
 applyPalette(localStorage.getItem('Promptly-palette') || 'atelier');
 applyMessageBubbleColor(localStorage.getItem('Promptly-bubble-color') || '');
-const savedWallpaper = localStorage.getItem('Promptly-wallpaper');
-if (savedWallpaper) applyWallpaper(savedWallpaper);
+restoreSavedWallpaper();
 
 themeToggle.onclick = () => appearanceDialog.showModal();
 themeModeToggle.onclick = () => applyThemeMode(
@@ -1684,10 +1810,7 @@ wallpaperBrowseButton.onclick = () => wallpaperInput.click();
 wallpaperInput.onchange = (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) {
-        wallpaperStatus.textContent = 'No image selected.';
-        return;
-    }
+    if (!file) { wallpaperStatus.textContent = 'No image selected.'; return; }
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8_000_000) {
         wallpaperStatus.textContent = 'Choose a JPG, PNG or WebP image under 8 MB.';
         return;
@@ -1704,43 +1827,34 @@ wallpaperInput.onchange = (event) => {
             const context = canvas.getContext('2d');
             if (!context) throw new Error('Image processing is unavailable in this browser.');
             context.drawImage(image, 0, 0, canvas.width, canvas.height);
-            canvas.toBlob((blob) => {
+            canvas.toBlob(async (blob) => {
                 URL.revokeObjectURL(objectUrl);
-                if (!blob) {
-                    wallpaperStatus.textContent = 'Your browser could not optimise that image. Try a JPG or a smaller image.';
-                    return;
+                if (!blob) { wallpaperStatus.textContent = 'Your browser could not optimise that image. Try a JPG or a smaller image.'; return; }
+                try {
+                    await saveWallpaperBlob(blob);
+                    if (wallpaperObjectUrl) URL.revokeObjectURL(wallpaperObjectUrl);
+                    wallpaperObjectUrl = URL.createObjectURL(blob);
+                    applyWallpaper(wallpaperObjectUrl);
+                    wallpaperStatus.textContent = 'Background applied and saved on this device.';
+                } catch (error) {
+                    wallpaperStatus.textContent = 'Your browser could not save this image. Check device storage and try again.';
+                    console.warn('Promptly background save failed:', error.message);
                 }
-                const reader = new FileReader();
-                reader.onload = () => {
-                    const dataUrl = reader.result;
-                    if (typeof dataUrl !== 'string' || dataUrl.length > 1_800_000) {
-                        wallpaperStatus.textContent = 'That image is too detailed to store here. Try a smaller image.';
-                        return;
-                    }
-                    try {
-                        localStorage.setItem('Promptly-wallpaper', dataUrl);
-                        applyWallpaper(dataUrl);
-                        wallpaperStatus.textContent = 'Background applied and saved on this device.';
-                    } catch {
-                        wallpaperStatus.textContent = 'Device storage is full. Remove other site data or choose a smaller image.';
-                    }
-                };
-                reader.onerror = () => { wallpaperStatus.textContent = 'Could not prepare that image. Please try another.'; };
-                reader.readAsDataURL(blob);
             }, 'image/webp', 0.88);
         } catch (error) {
             URL.revokeObjectURL(objectUrl);
-            wallpaperStatus.textContent = error.message || 'Could not process that image.';
+            wallpaperStatus.textContent = error.message || 'Could not prepare that image. Please try another.';
         }
     };
-    image.onerror = () => {
-        URL.revokeObjectURL(objectUrl);
-        wallpaperStatus.textContent = 'That image could not be opened. Try another file.';
-    };
+    image.onerror = () => { URL.revokeObjectURL(objectUrl); wallpaperStatus.textContent = 'Could not open that image. Please try another.'; };
     image.src = objectUrl;
 };
-document.getElementById('remove-wallpaper').onclick = () => {
+
+document.getElementById('remove-wallpaper').onclick = async () => {
+    try { await removeSavedWallpaper(); } catch (error) { console.warn('Promptly background removal failed:', error.message); }
     localStorage.removeItem('Promptly-wallpaper');
+    if (wallpaperObjectUrl) URL.revokeObjectURL(wallpaperObjectUrl);
+    wallpaperObjectUrl = null;
     applyWallpaper('');
     wallpaperStatus.textContent = 'Background image removed.';
 };
