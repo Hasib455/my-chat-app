@@ -1364,6 +1364,7 @@ function returnToSetup() {
     messagesDiv.replaceChildren();
     chatHistory = [];
     chatHistoryTrimmed = false;
+    pendingSeenMessageIds.clear();
     msgInput.value = '';
     document.getElementById('leave-btn').disabled = false;
     document.getElementById('leave-btn').setAttribute('aria-label', 'Leave chat');
@@ -1570,6 +1571,7 @@ socket.on('match-error', (data) => {
 });
 
 socket.on('chat-started', (data) => {
+    pendingSeenMessageIds.clear();
     clearReplyTarget();
     setupDiv.style.display = 'none';
     chatContainer.style.display = 'flex';
@@ -1596,7 +1598,7 @@ socket.on('chat-started', (data) => {
     chatHistoryTrimmed = false;
 });
 
-const pendingSeenMessageIds = new Set();
+const pendingSeenMessageIds = new window.PromptlyBoundedSet(200);
 function markMessageSeen(messageId) {
     if (typeof messageId !== 'string' || !messageId) return;
     socket.emit('message-seen', { messageId });
@@ -1604,7 +1606,7 @@ function markMessageSeen(messageId) {
 }
 socket.on('receive-message', (data) => {
     addMessage(data);
-    if (data?.sender !== 'Me' && data?.type === 'text' && data?.id) {
+    if (data?.sender !== 'Me' && data?.sender !== 'Promptly ✨' && data?.type === 'text' && data?.id) {
         if (document.visibilityState === 'visible') markMessageSeen(data.id);
         else pendingSeenMessageIds.add(data.id);
     }
