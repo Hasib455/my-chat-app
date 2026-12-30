@@ -1118,7 +1118,11 @@ function applyThemeMode(mode) {
     const safeMode = mode === 'light' ? 'light' : 'dark';
     document.body.setAttribute('data-theme', safeMode);
     localStorage.setItem('Promptly-theme', safeMode);
-    themeModeToggle.textContent = safeMode === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
+    const nextModeLabel = safeMode === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
+    const nextModeIcon = safeMode === 'light' ? '☾' : '☀';
+    themeModeToggle.innerHTML = '<span aria-hidden="true">' + nextModeIcon + '</span> ' + nextModeLabel;
+    themeModeToggle.setAttribute('aria-label', nextModeLabel);
+    themeModeToggle.setAttribute('aria-pressed', String(safeMode === 'light'));
     syncBrowserThemeColor();
 }
 
@@ -1165,15 +1169,23 @@ document.querySelectorAll('[data-close-dialog]').forEach((button) => {
     });
 });
 
-document.getElementById('wallpaper-input').onchange = (event) => {
+const wallpaperInput = document.getElementById('wallpaper-input');
+const wallpaperBrowseButton = document.getElementById('wallpaper-browse-button');
+const wallpaperStatus = document.getElementById('wallpaper-status');
+wallpaperBrowseButton.onclick = () => wallpaperInput.click();
+
+wallpaperInput.onchange = (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8_000_000) {
-        alert('Choose a JPG, PNG or WebP image under 8 MB.');
+    if (!file) {
+        wallpaperStatus.textContent = 'No image selected.';
         return;
     }
-
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8_000_000) {
+        wallpaperStatus.textContent = 'Choose a JPG, PNG or WebP image under 8 MB.';
+        return;
+    }
+    wallpaperStatus.textContent = 'Preparing your background image…';
     const objectUrl = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
@@ -1183,45 +1195,47 @@ document.getElementById('wallpaper-input').onchange = (event) => {
             canvas.width = Math.max(1, Math.round(image.width * scale));
             canvas.height = Math.max(1, Math.round(image.height * scale));
             const context = canvas.getContext('2d');
-            if (!context) throw new Error('Image processing is unavailable.');
+            if (!context) throw new Error('Image processing is unavailable in this browser.');
             context.drawImage(image, 0, 0, canvas.width, canvas.height);
             canvas.toBlob((blob) => {
                 URL.revokeObjectURL(objectUrl);
                 if (!blob) {
-                    alert('Could not optimise that image. Try another one.');
+                    wallpaperStatus.textContent = 'Your browser could not optimise that image. Try a JPG or a smaller image.';
                     return;
                 }
                 const reader = new FileReader();
                 reader.onload = () => {
                     const dataUrl = reader.result;
                     if (typeof dataUrl !== 'string' || dataUrl.length > 1_500_000) {
-                        alert('That backdrop is too detailed to save. Try a smaller image.');
+                        wallpaperStatus.textContent = 'That image is too detailed to store here. Try a smaller image.';
                         return;
                     }
                     try {
                         localStorage.setItem('Promptly-wallpaper', dataUrl);
                         applyWallpaper(dataUrl);
+                        wallpaperStatus.textContent = 'Background applied and saved on this device.';
                     } catch {
-                        alert('Your browser storage is full. Remove another saved site item and try again.');
+                        wallpaperStatus.textContent = 'Device storage is full. Remove other site data or choose a smaller image.';
                     }
                 };
-                reader.onerror = () => alert('Could not prepare that backdrop.');
+                reader.onerror = () => { wallpaperStatus.textContent = 'Could not prepare that image. Please try another.'; };
                 reader.readAsDataURL(blob);
             }, 'image/webp', 0.76);
         } catch (error) {
             URL.revokeObjectURL(objectUrl);
-            alert(error.message || 'Could not process that backdrop.');
+            wallpaperStatus.textContent = error.message || 'Could not process that image.';
         }
     };
     image.onerror = () => {
         URL.revokeObjectURL(objectUrl);
-        alert('That image could not be opened.');
+        wallpaperStatus.textContent = 'That image could not be opened. Try another file.';
     };
     image.src = objectUrl;
 };
 document.getElementById('remove-wallpaper').onclick = () => {
     localStorage.removeItem('Promptly-wallpaper');
     applyWallpaper('');
+    wallpaperStatus.textContent = 'Background image removed.';
 };
 
 const gifDialog = document.getElementById('gif-dialog');
