@@ -881,6 +881,7 @@ body.has-wallpaper[data-theme="light"] {
 /* Compact media previews, intentional reactions, and personal glass styling. */
 .msg {
     cursor: default;
+    -webkit-touch-callout: none;
     padding-bottom: 36px;
     transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
 }
@@ -1196,3 +1197,10 @@ body.has-wallpaper[data-theme="light"] #input-area {
     background: rgba(255,255,255,.24);
 }
 body.has-wallpaper #messages { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+    .msg, .reaction-trigger, .emoji-catalogue-item, .message-image-thumb {
+        animation: none !important;
+        transition: none !important;
+    }
+}
