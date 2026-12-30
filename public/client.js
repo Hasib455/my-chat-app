@@ -729,20 +729,65 @@ document.getElementById('image-input').onchange = (event) => {
     event.target.value = '';
 };
 
-// Paste image data directly into the composer (desktop browsers and mobile Safari
-// expose copied image data through ClipboardEvent.clipboardData).
-msgInput.addEventListener('paste', (event) => {
+// Paste actual clipboard image data, copied HTML images, or direct HTTPS image URLs.
+async function imageFileFromClipboard(clipboard) {
+    const allowed = /^image\/(?:png|jpeg|gif|webp)$/i;
+    const item = Array.from(clipboard.items || []).find((entry) =>
+        entry.kind === 'file' && allowed.test(entry.type)
+    );
+    const directFile = item?.getAsFile() || Array.from(clipboard.files || []).find((entry) => allowed.test(entry.type));
+    if (directFile) return directFile;
+
+    let candidate = '';
+    const html = clipboard.getData?.('text/html') || '';
+    if (html) {
+        try {
+            const parsed = new DOMParser().parseFromString(html, 'text/html');
+            candidate = parsed.querySelector('img[src]')?.getAttribute('src') || '';
+        } catch { /* Fall back to the plain-text clipboard representation. */ }
+    }
+    if (!candidate) candidate = (clipboard.getData?.('text/plain') || '').trim();
+    if (!candidate || candidate.length > 4096) return null;
+
+    let url;
+    try { url = new URL(candidate); } catch { return null; }
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        !url.hostname.includes('.') || /^(localhost|127\.|10\.|192\.168\.|169\.254\.)/i.test(url.hostname) ||
+        !/\.(?:png|jpe?g|gif|webp)$/i.test(url.pathname)) return null;
+
+    const response = await fetch(url.href, { mode: 'cors', credentials: 'omit', redirect: 'follow' });
+    if (!response.ok) throw new Error('The image host did not allow this image to be imported.');
+    const blob = await response.blob();
+    if (!allowed.test(blob.type) || blob.size > 5_500_000) {
+        throw new Error('This copied image is unsupported or larger than 5.5 MB.');
+    }
+    return new File([blob], 'pasted-image.' + blob.type.split('/')[1].replace('jpeg', 'jpg'), { type: blob.type });
+}
+
+msgInput.addEventListener('paste', async (event) => {
     const clipboard = event.clipboardData;
     if (!clipboard) return;
-    const imageItem = Array.from(clipboard.items || []).find((item) =>
+    const hasImageFile = Array.from(clipboard.items || []).some((item) =>
         item.kind === 'file' && /^image\/(?:png|jpeg|gif|webp)$/i.test(item.type)
-    );
-    const file = imageItem?.getAsFile() || Array.from(clipboard.files || []).find((item) =>
-        /^image\/(?:png|jpeg|gif|webp)$/i.test(item.type)
-    );
-    if (!file) return; // Preserve ordinary text paste.
+    ) || Array.from(clipboard.files || []).some((file) => /^image\/(?:png|jpeg|gif|webp)$/i.test(file.type));
+    const html = clipboard.getData?.('text/html') || '';
+    const plain = (clipboard.getData?.('text/plain') || '').trim();
+    const hasImageMarkup = /<img\b/i.test(html);
+    const looksLikeImageUrl = /^https:\/\//i.test(plain) && /\.(?:png|jpe?g|gif|webp)(?:[?#]|$)/i.test(plain);
+    if (!hasImageFile && !hasImageMarkup && !looksLikeImageUrl) return; // Keep ordinary text paste untouched.
+
     event.preventDefault();
-    sendImageFile(file);
+    try {
+        const file = await imageFileFromClipboard(clipboard);
+        if (file) sendImageFile(file);
+        else if (looksLikeImageUrl || hasImageMarkup) {
+            msgInput.value = plain || 'This image could not be imported from the clipboard. Try Copy Image rather than Copy Link.';
+        }
+    } catch (error) {
+        msgInput.value = plain || '';
+        msgInput.focus();
+        alert(error?.message || 'Could not import that copied image. Try another image.');
+    }
 });
 
 /**

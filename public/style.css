@@ -1518,3 +1518,56 @@ html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glo
 }
 .msg:has(.message-image-open) .message-image-open { border-radius: 10px; }
 .msg:has(.message-image-open) .message-image-thumb { border-radius: 9px; }
+
+
+/* Keep the action popover above the scrolling conversation and make it feel intentional. */
+#chat-header {
+    position: relative;
+    z-index: 20;
+}
+#messages {
+    position: relative;
+    z-index: 1;
+}
+#header-tools {
+    z-index: 30;
+}
+.header-tools-menu {
+    display: flex;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-7px) scale(.97);
+    transform-origin: top right;
+    transition: opacity .18s ease, transform .22s cubic-bezier(.2,.8,.2,1), visibility .18s;
+    background: rgba(13,15,19,.94);
+    -webkit-backdrop-filter: blur(34px) saturate(155%);
+    backdrop-filter: blur(34px) saturate(155%);
+    box-shadow: 0 22px 56px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.07);
+}
+#header-tools[open] .header-tools-menu {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+}
+[data-theme="light"] .header-tools-menu {
+    background: rgba(248,247,243,.94);
+    box-shadow: 0 22px 56px rgba(30,26,18,.2), inset 0 1px 0 rgba(255,255,255,.8);
+}
+#header-tools .header-tools-menu button {
+    position: relative;
+    z-index: 1;
+    cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+    .header-tools-menu { transition: none; }
+}
+
+/* The wallpaper remains fully visible and scales with either desktop layout size. */
+@media (min-width: 760px) {
+    #chat-container.has-wallpaper::before {
+        background-size: 100% 100%, contain;
+        background-position: center, center;
+    }
+}
