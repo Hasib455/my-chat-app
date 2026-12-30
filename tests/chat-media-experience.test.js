@@ -103,8 +103,8 @@ test('mobile wallpaper storage, seen receipts and room exit are resilient', () =
     assert.doesNotMatch(client, /alert\("The stranger has disconnected\."\)/);
     assert.match(css, /right:\s*-7px;\s*bottom:\s*-7px/);
     assert.match(css, /\.image-viewer-actions\s*\{[^}]*top:\s*max\(14px/s);
-    assert.match(html, /style\.css\?v=promptly-header-menu-paste-2/);
-    assert.match(html, /client\.js\?v=promptly-header-menu-paste-2/);
+    assert.match(html, /style\.css\?v=promptly-safe-image-import-3/);
+    assert.match(html, /client\.js\?v=promptly-safe-image-import-3/);
     assert.match(html, /<button id="leave-btn"[^>]*><svg/);
 });
 
@@ -159,8 +159,8 @@ test('desktop layout is constrained to a 16:9 canvas and header utilities are gr
     assert.match(css, /\.msg:has\(\.message-image-open\)\s*\{\s*padding:\s*3px 3px 5px/);
     assert.match(html, /<details id="header-tools">[\s\S]*?id="save-btn"[\s\S]*?id="call-btn"[\s\S]*?id="report-btn"[\s\S]*?<\/details>/);
     assert.match(html, /id="leave-btn"/);
-    assert.match(html, /client\.js\?v=promptly-header-menu-paste-2/);
-    assert.match(html, /style\.css\?v=promptly-header-menu-paste-2/);
+    assert.match(html, /client\.js\?v=promptly-safe-image-import-3/);
+    assert.match(html, /style\.css\?v=promptly-safe-image-import-3/);
 });
 
 
@@ -171,13 +171,14 @@ test('header actions stay above chat content, animate smoothly and import copied
     assert.match(client, /async function imageFileFromClipboard\(clipboard\)/);
     assert.match(client, /clipboard\.getData\?\.\('text\/html'\)/);
     assert.match(client, /new URL\(candidate\)/);
-    assert.match(client, /mode: 'cors', credentials: 'omit'/);
+    assert.match(client, /credentials: 'same-origin'/);
+    assert.match(client, /fetch\('\/api\/import-image'/);
     assert.match(client, /sendImageFile\(file\)/);
     assert.match(css, /#chat-header\s*\{[^}]*z-index:\s*20/s);
     assert.match(css, /#header-tools\s*\{[^}]*z-index:\s*30/s);
     assert.match(css, /#header-tools\[open\] \.header-tools-menu\s*\{[^}]*pointer-events:\s*auto/s);
     assert.match(css, /backdrop-filter:\s*blur\(34px\)/);
     assert.match(css, /transition:\s*opacity \.18s ease, transform \.22s/);
-    assert.match(html, /client\.js\?v=promptly-header-menu-paste-2/);
-    assert.match(html, /style\.css\?v=promptly-header-menu-paste-2/);
+    assert.match(html, /client\.js\?v=promptly-safe-image-import-3/);
+    assert.match(html, /style\.css\?v=promptly-safe-image-import-3/);
 });

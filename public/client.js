@@ -755,8 +755,17 @@ async function imageFileFromClipboard(clipboard) {
         !url.hostname.includes('.') || /^(localhost|127\.|10\.|192\.168\.|169\.254\.)/i.test(url.hostname) ||
         !/\.(?:png|jpe?g|gif|webp)$/i.test(url.pathname)) return null;
 
-    const response = await fetch(url.href, { mode: 'cors', credentials: 'omit', redirect: 'follow' });
-    if (!response.ok) throw new Error('The image host did not allow this image to be imported.');
+    const response = await fetch('/api/import-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: url.href }),
+        credentials: 'same-origin'
+    });
+    if (!response.ok) {
+        let message = 'The image could not be imported from that source.';
+        try { message = (await response.json()).error || message; } catch { /* Keep fallback copy. */ }
+        throw new Error(message);
+    }
     const blob = await response.blob();
     if (!allowed.test(blob.type) || blob.size > 5_500_000) {
         throw new Error('This copied image is unsupported or larger than 5.5 MB.');
