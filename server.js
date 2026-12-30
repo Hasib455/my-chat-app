@@ -11,6 +11,7 @@ const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('./lib/moderation-validation');
 const { allowRateLimitedEvent, allowRateLimitedBurst } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
+const { leaveRoomParticipants } = require('./lib/room-cleanup');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
 const { normalizeAiResponse } = require('./lib/ai-response');
@@ -692,11 +693,7 @@ ${userQuery}`;
             socket.data.reportTimes = [...recentReports, Date.now()];
             reply({ ok: true, message: 'Your report has been securely submitted. Thank you for helping keep Promptly safe.' });
             io.to(roomId).emit('report-chat-ended');
-            if (clients) {
-                for (const clientId of clients) {
-                    delete rooms[clientId];
-                }
-            }
+            leaveRoomParticipants({ roomId, clients, rooms, sockets: io.sockets.sockets });
             roomHistory.delete(roomId);
             roomImages.delete(roomId);
             roomAiUsage.delete(roomId);
@@ -833,18 +830,12 @@ ${userQuery}`;
         if (!roomId) return reply({ ok: true });
         socket.to(roomId).emit('partner-left');
         const clients = io.sockets.adapter.rooms.get(roomId);
-        if (clients) {
-            for (const clientId of [...clients]) {
-                delete rooms[clientId];
-                io.sockets.sockets.get(clientId)?.leave(roomId);
-            }
-        }
+        leaveRoomParticipants({ roomId, clients, rooms, sockets: io.sockets.sockets });
         callRegistry.clearRoom(roomId);
         roomHistory.delete(roomId);
         roomImages.delete(roomId);
         roomAiUsage.delete(roomId);
         roomMessageOwners.delete(roomId);
-        socket.leave(roomId);
         reply({ ok: true });
     });
 
@@ -860,11 +851,7 @@ ${userQuery}`;
             // Cleanup the room mapping for the other user
             // This prevents "phantom" messages in rooms that no longer exist
             const clients = io.sockets.adapter.rooms.get(roomId);
-            if (clients) {
-                for (const clientId of clients) {
-                    delete rooms[clientId];
-                }
-            }
+            leaveRoomParticipants({ roomId, clients, rooms, sockets: io.sockets.sockets });
         }
 
         if (roomId) callRegistry.clearRoom(roomId);
