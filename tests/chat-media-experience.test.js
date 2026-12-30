@@ -192,7 +192,7 @@ test('header actions stay above chat content, animate smoothly and import copied
     assert.match(css, /transition:opacity \.18s ease,transform \.22s/);
     assert.match(css, /#header-tools-menu > #save-btn[\s\S]*?106,201,187/);
     assert.match(css, /#header-tools-menu > #call-btn[\s\S]*?76,150,92/);
-    assert.match(css, /#header-tools-menu\.header-tools-menu[\s\S]*?backdrop-filter:blur\(30px\)/);
+    assert.match(css, /#header-tools-menu\.header-tools-menu\s*\{[\s\S]*?backdrop-filter:\s*blur\(30px\)/);
     assert.match(html, /client\.js\?v=promptly-wallpaper-lifecycle-1/);
     assert.match(html, /style\.css\?v=promptly-wallpaper-lifecycle-1/);
 });
