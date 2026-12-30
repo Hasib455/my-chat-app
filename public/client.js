@@ -439,6 +439,35 @@ function setCallUiState(state, message = '') {
     if (message) status.textContent = message;
 }
 
+function syncCallMediaControls() {
+    const audioTracks = localStream?.getAudioTracks() || [];
+    const videoTracks = localStream?.getVideoTracks() || [];
+    const micButton = document.getElementById('toggle-mic-btn');
+    const cameraButton = document.getElementById('toggle-camera-btn');
+    const micEnabled = audioTracks.some((track) => track.enabled);
+    const cameraEnabled = videoTracks.some((track) => track.enabled);
+
+    micButton.disabled = audioTracks.length === 0;
+    micButton.textContent = micEnabled ? 'Mic on' : 'Mic off';
+    micButton.setAttribute('aria-pressed', String(micEnabled));
+    micButton.setAttribute('aria-label', micEnabled ? 'Mute microphone' : 'Unmute microphone');
+    micButton.title = micEnabled ? 'Mute microphone' : 'Unmute microphone';
+
+    cameraButton.disabled = videoTracks.length === 0;
+    cameraButton.textContent = cameraEnabled ? 'Camera on' : 'Camera off';
+    cameraButton.setAttribute('aria-pressed', String(cameraEnabled));
+    cameraButton.setAttribute('aria-label', cameraEnabled ? 'Turn camera off' : 'Turn camera on');
+    cameraButton.title = cameraEnabled ? 'Turn camera off' : 'Turn camera on';
+}
+
+function toggleLocalMedia(kind) {
+    const tracks = kind === 'audio' ? localStream?.getAudioTracks() : localStream?.getVideoTracks();
+    if (!tracks?.length) return;
+    const enable = !tracks.some((track) => track.enabled);
+    tracks.forEach((track) => { track.enabled = enable; });
+    syncCallMediaControls();
+}
+
 function clearCallTimers() {
     clearTimeout(callRequestTimeout);
     clearTimeout(callConnectionTimeout);
@@ -481,6 +510,7 @@ async function startVideoCall(isOfferer) {
         }
         localVid.srcObject = localStream;
         localVid.play?.().catch(() => {});
+        syncCallMediaControls();
 
         const connectionConfig = await loadRtcConfig();
         if (callAttemptId !== attemptId) return;
@@ -647,15 +677,58 @@ function endCall(notifyPartner = true, message = '') {
     document.getElementById('remote-video').srcObject = null;
     document.getElementById('remote-video-placeholder').hidden = false;
     document.getElementById('video-overlay').style.display = 'none';
+    const incomingDialog = document.getElementById('incoming-call-dialog');
+    if (incomingDialog?.open) incomingDialog.close();
     setCallUiState('idle');
+    syncCallMediaControls();
 
     if (notifyPartner && wasActive) socket.emit('end-call');
     activeCallRequestId = null;
     if (message) alert(message);
 }
 
-// Button listener
+// In-call controls only toggle local media tracks; they do not renegotiate the peer connection.
+document.getElementById('toggle-mic-btn').onclick = () => toggleLocalMedia('audio');
+document.getElementById('toggle-camera-btn').onclick = () => toggleLocalMedia('video');
 document.getElementById('end-call-btn').onclick = () => endCall(true);
+
+const incomingCallDialog = document.getElementById('incoming-call-dialog');
+
+function declineIncomingCall() {
+    if (!activeCallRequestId) {
+        if (incomingCallDialog.open) incomingCallDialog.close();
+        return;
+    }
+    const requestId = activeCallRequestId;
+    activeCallRequestId = null;
+    if (incomingCallDialog.open) incomingCallDialog.close();
+    setCallUiState('idle');
+    socket.emit('call-response', { requestId, accepted: false });
+}
+
+function acceptIncomingCall() {
+    const requestId = activeCallRequestId;
+    if (!requestId) return;
+    if (incomingCallDialog.open) incomingCallDialog.close();
+    setCallUiState('connecting', 'Preparing your camera and microphone…');
+    socket.emit('call-response', { requestId, accepted: true }, (result) => {
+        if (!result?.ok || !result.accepted) {
+            endCall(false, 'That call request has expired. Ask the other person to call again.');
+            return;
+        }
+        startVideoCall(false);
+    });
+}
+
+document.getElementById('decline-call-btn').onclick = declineIncomingCall;
+document.getElementById('accept-call-btn').onclick = acceptIncomingCall;
+incomingCallDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    declineIncomingCall();
+});
+incomingCallDialog.addEventListener('click', (event) => {
+    if (event.target === incomingCallDialog) declineIncomingCall();
+});
 
 // Socket listener for when the partner hangs up
 socket.on('end-call', () => {
@@ -991,23 +1064,9 @@ socket.on('call-request', (data) => {
         return;
     }
     activeCallRequestId = data.requestId;
+    document.getElementById('incoming-call-copy').textContent = `${String(data.from || 'Your match').slice(0, 32)} wants to start a video call.`;
     setCallUiState('ringing', 'Incoming video call');
-    const accept = confirm(`${data.from} wants to start a video call. Accept?`);
-    if (accept) {
-        setCallUiState('connecting', 'Preparing your camera and microphone…');
-        socket.emit('call-response', { requestId: data.requestId, accepted: true }, (result) => {
-            if (!result?.ok || !result.accepted) {
-                endCall(false);
-                alert('That call request has expired. Ask the other person to call again.');
-                return;
-            }
-            startVideoCall(false);
-        });
-    } else {
-        setCallUiState('idle');
-        activeCallRequestId = null;
-        socket.emit('call-response', { requestId: data.requestId, accepted: false });
-    }
+    incomingCallDialog.showModal();
 });
 
 socket.on('call-cancelled', (data) => {

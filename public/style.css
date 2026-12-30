@@ -229,8 +229,20 @@ button { -webkit-tap-highlight-color: transparent; }
     border: 2px solid rgba(255,255,255,.35); border-radius: 15px; object-fit: cover; background: #171923;
     box-shadow: 0 10px 28px rgba(0,0,0,.35);
 }
-.call-controls { position: absolute; z-index: 5; bottom: 20px; left: 50%; transform: translateX(-50%); }
-.end-call-btn { padding: 12px 22px; border: 0; border-radius: 99px; color: white; background: #d94353; cursor: pointer; font-weight: 700; box-shadow: 0 8px 24px rgba(217,67,83,.28); }
+.call-controls { position:absolute;z-index:5;bottom:20px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px; }
+.call-control-btn,.end-call-btn { min-width:94px;height:46px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:99px;color:#f4f0e8;background:rgba(18,20,25,.82);cursor:pointer;font-size:.78rem;font-weight:800;backdrop-filter:blur(16px); }
+.call-control-btn[aria-pressed="false"] { border-color:rgba(229,161,155,.55);color:#ffc4bd;background:rgba(72,35,38,.88); }
+.call-control-btn:disabled { opacity:.45;cursor:not-allowed; }
+.end-call-btn { min-width:100px;border:0;color:white;background:#d94353;box-shadow:0 8px 24px rgba(217,67,83,.28); }
+.incoming-call-dialog { width:min(calc(100% - 24px),420px); }
+.incoming-call-panel { padding:32px;text-align:center; }
+.incoming-call-icon { width:64px;height:64px;display:grid;place-items:center;margin:0 auto 18px;border:1px solid rgba(215,189,134,.35);border-radius:22px;color:#e7d2a7;background:linear-gradient(145deg,rgba(215,189,134,.2),rgba(215,189,134,.06));font-size:2rem; }
+.incoming-call-panel h2 { margin:8px 0 6px;font:700 1.5rem 'Space Grotesk',sans-serif; }
+.incoming-call-panel .dialog-description { margin:0 auto 22px;max-width:290px; }
+.incoming-call-actions { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
+.incoming-call-actions button { min-height:46px;border:1px solid var(--line);border-radius:12px;font-weight:800;cursor:pointer; }
+.decline-call-btn { color:var(--text);background:var(--panel-soft); }
+.accept-call-btn { border-color:transparent!important;color:#1b170f;background:linear-gradient(115deg,#e4d0a6,#b99a61); }
 
 .msg.stranger[data-sender="Promptly ✨"],
 .msg.stranger[data-sender="CyberAI ✨"] {
@@ -257,6 +269,8 @@ button { -webkit-tap-highlight-color: transparent; }
     #video-overlay { inset: 66px 0 70px; }
     #call-status { top: 12px; left: 12px; max-width: calc(100% - 140px); font-size: .7rem; }
     #local-video { top: 12px; right: 12px; width: 92px; height: 124px; }
+    .call-controls { bottom: 12px;gap:6px; }
+    .call-control-btn,.end-call-btn { min-width:76px;height:42px;padding:0 10px;font-size:.68rem; }
     #remote-video-placeholder { font-size: .82rem; }
 }
 @media (prefers-reduced-motion: reduce) {

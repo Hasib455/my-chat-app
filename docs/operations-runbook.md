@@ -40,7 +40,7 @@ Use two browser profiles or devices controlled by the tester. Do not submit a re
 3. Send an image at or below 5.5 MB; confirm a larger image is rejected before upload.
 4. Record a voice note, stop it manually, and confirm the microphone indicator turns off. Confirm the automatic 25-second stop also works.
 5. Start a video call, accept it on the other device, verify audio/video in both directions, then end it from each side. Confirm the button shows its calling/connected state and that the in-call status changes when media arrives.
-6. Test call decline, no answer, simultaneous requests, denied camera/microphone permission, a permission prompt left unanswered, and disconnect during setup. Each case should restore the Video button and release any acquired media tracks.
+6. Test the in-app incoming-call prompt (accept, decline, Escape/backdrop decline), microphone and camera toggles, no answer, simultaneous requests, denied permissions, a permission prompt left unanswered, and disconnect during setup. Each case should restore the Video button, reset media controls, and release acquired tracks.
 7. Repeat the call test across different networks. Promptly uses public STUN servers by default and supports optional short-lived TURN REST credentials. Until a TURN relay is provisioned and configured, some restrictive NATs/firewalls may still prevent calls even when signaling is correct.
 8. Test typing indicators and message reactions in both directions.
 9. Open Sticker Studio, create a preview, edit the caption/style, send the sticker, and confirm the generated PNG appears for both participants. Verify that opening or previewing a sticker does not send anything until the user taps Send sticker.
