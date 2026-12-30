@@ -839,6 +839,7 @@ ${userQuery}`;
         roomImages.delete(roomId);
         roomAiUsage.delete(roomId);
         roomMessageOwners.delete(roomId);
+        roomMessageDetails.delete(roomId);
         reply({ ok: true });
     });
 
