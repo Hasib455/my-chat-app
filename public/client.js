@@ -122,7 +122,7 @@ function showMessageActionMenu(event, msgElement) {
         const iconNode = document.createElement('span');
         const labelNode = document.createElement('span');
         iconNode.setAttribute('aria-hidden', 'true');
-        iconNode.textContent = icon;
+        iconNode.innerHTML = icon;
         labelNode.textContent = label;
         button.append(iconNode, labelNode);
         button.setAttribute('aria-label', label);
@@ -139,9 +139,9 @@ function showMessageActionMenu(event, msgElement) {
     const audio = msgElement.querySelector('audio');
     const content = messageContent?.textContent?.trim() || (image ? '[Image]' : audio ? '[Voice note]' : '[Message]');
     const sender = msgElement.dataset.sender === 'Me' ? 'You' : (msgElement.dataset.sender || 'Them');
-    addAction('Reply', '↩', () => setReplyTarget(msgElement));
-    addAction('React', '☺', (clickEvent) => showReactionMenu(clickEvent, msgElement));
-    addAction('Copy', '⧉', async () => {
+    addAction('Reply', '<svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h9a7 7 0 0 1 7 7v3"/></svg>', () => setReplyTarget(msgElement));
+    addAction('React', '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>', (clickEvent) => showReactionMenu(clickEvent, msgElement));
+    addAction('Copy', '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>', async () => {
         const copyText = messageContent?.textContent || (image ? image.alt : audio ? 'Voice note' : '');
         if (!copyText) return;
         try { await navigator.clipboard.writeText(copyText); }
