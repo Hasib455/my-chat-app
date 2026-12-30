@@ -1588,3 +1588,93 @@ html,body { background-image:radial-gradient(ellipse at 15% 10%,var(--studio-glo
 @media(prefers-reduced-motion:reduce){#header-tools-menu.header-tools-menu{transition:none}}
 @media(min-width:760px){#chat-container.is-phone-layout .msg:has(.message-image-open){display:block;width:max-content;max-width:min(82%,360px);padding:0!important;margin-inline:0;background:transparent!important;border:0!important;box-shadow:none!important}#chat-container.is-phone-layout .msg:has(.message-image-open) .message-image-open,#chat-container.is-phone-layout .msg:has(.message-image-open) .message-image-thumb{padding:0;border:0;background:transparent;box-shadow:none}}
 @media(min-width:760px){#chat-container:not(.is-phone-layout).has-wallpaper::before{background-image:linear-gradient(125deg,rgba(var(--wallpaper-accent-rgb,185 155 99),.30),rgba(var(--wallpaper-accent-rgb,185 155 99),.08) 48%,rgba(5,8,13,.20)),var(--user-wallpaper);background-size:100% 100%,contain;background-position:center,center;background-repeat:no-repeat,no-repeat}}
+
+
+/* Header utility actions: one consistent glass surface per action, never a solid black slab. */
+#header-tools-menu.header-tools-menu {
+    background: rgba(25, 31, 39, .66);
+    border-color: rgba(226, 236, 242, .16);
+    -webkit-backdrop-filter: blur(30px) saturate(170%);
+    backdrop-filter: blur(30px) saturate(170%);
+    box-shadow: 0 22px 56px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.10);
+}
+[data-theme="light"] #header-tools-menu.header-tools-menu {
+    background: rgba(241, 245, 244, .72);
+    border-color: rgba(50, 70, 70, .14);
+    box-shadow: 0 22px 56px rgba(20,35,34,.16), inset 0 1px 0 rgba(255,255,255,.72);
+}
+#header-tools-menu > button {
+    min-height: 46px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    border: 1px solid rgba(226,236,242,.12);
+    border-radius: 12px;
+    background: rgba(255,255,255,.055);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
+    transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+#header-tools-menu > button:hover,
+#header-tools-menu > button:focus-visible {
+    background: rgba(255,255,255,.11);
+    border-color: rgba(226,236,242,.22);
+}
+#header-tools-menu > #save-btn {
+    color: #a4e7dc;
+    border-color: rgba(106,201,187,.26);
+    background: linear-gradient(110deg,rgba(106,201,187,.20),rgba(53,142,136,.13));
+}
+#header-tools-menu > #save-btn:hover { background:linear-gradient(110deg,rgba(106,201,187,.30),rgba(53,142,136,.22)); }
+#header-tools-menu > #call-btn {
+    color: #a8d9b2;
+    border-color: rgba(119,190,133,.28);
+    background: linear-gradient(110deg,rgba(76,150,92,.22),rgba(48,111,70,.15));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+}
+#header-tools-menu > #call-btn:hover { background:linear-gradient(110deg,rgba(76,150,92,.32),rgba(48,111,70,.23)); }
+#header-tools-menu > #report-btn {
+    color: #e7b0aa;
+    border-color: rgba(220,137,126,.22);
+    background: linear-gradient(110deg,rgba(181,91,84,.15),rgba(129,56,56,.10));
+}
+#header-tools-menu > #report-btn:hover { background:linear-gradient(110deg,rgba(181,91,84,.24),rgba(129,56,56,.17)); }
+@media(prefers-reduced-motion:reduce) { #header-tools-menu > button { transition:none; } }
+
+/* Wallpaper composition: fill the surface, and use a blurred colour-spread underlay
+   when a portrait phone wallpaper is shown on the wide desktop canvas. */
+#chat-container.has-wallpaper::before {
+    z-index:0;
+    background-color:transparent;
+    background-image:
+        linear-gradient(135deg,rgba(var(--wallpaper-accent-rgb,120 160 150),.20),rgba(5,9,13,.34)),
+        var(--user-wallpaper);
+    background-size:cover,cover;
+    background-position:center,center;
+    background-repeat:no-repeat,no-repeat;
+    filter:blur(26px) saturate(1.3) brightness(.68);
+    transform:scale(1.08);
+}
+#chat-container.has-wallpaper::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    background-image:var(--user-wallpaper);
+    background-size:cover;
+    background-position:center;
+    background-repeat:no-repeat;
+}
+#chat-container.has-wallpaper > #chat-header,
+#chat-container.has-wallpaper > #messages,
+#chat-container.has-wallpaper > #input-area,
+#chat-container.has-wallpaper > #connection-banner { z-index:1; position:relative; }
+@media(min-width:760px) {
+    #chat-container:not(.is-phone-layout).has-wallpaper.wallpaper-portrait-source::after {
+        background-size:contain;
+    }
+    #chat-container:not(.is-phone-layout).has-wallpaper:not(.wallpaper-portrait-source)::after {
+        background-size:cover;
+    }
+}
+@media(max-width:759px) {
+    #chat-container.has-wallpaper::after { background-size:cover; }
+}

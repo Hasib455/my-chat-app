@@ -152,6 +152,29 @@ const io = new Server(server, {
     maxHttpBufferSize: 1e7 
 });
 
+// Safari can freeze a closing tab before its WebSocket close frame reaches the server.
+// A same-origin sendBeacon carrying the unguessable Socket.IO id makes room cleanup immediate.
+app.post('/api/session-close', createRateLimiter({
+    limit: 30,
+    windowMs: 60 * 1000,
+    message: 'Too many session-close requests.'
+}), (req, res) => {
+    const origin = req.get('origin');
+    if (origin) {
+        try {
+            if (new URL(origin).host !== req.get('host')) return res.sendStatus(403);
+        } catch {
+            return res.sendStatus(403);
+        }
+    }
+    if (req.get('sec-fetch-site') === 'cross-site') return res.sendStatus(403);
+    const socketId = typeof req.body?.socketId === 'string' ? req.body.socketId : '';
+    if (!socketId || socketId.length > 64) return res.sendStatus(400);
+    const activeSocket = io.sockets.sockets.get(socketId);
+    if (activeSocket) activeSocket.disconnect(true);
+    return res.sendStatus(204);
+});
+
 app.use(express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, filePath) => {
         if (filePath.endsWith('index.html') || filePath.endsWith('client.js') ||
