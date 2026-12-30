@@ -19,8 +19,14 @@ test('local emoji catalogue includes thousands of emoji and skin-tone variants',
 test('message actions appear on long-press and provide reply, react and copy without a permanent emoji button', () => {
     const client = read('public/client.js');
     const html = read('public/index.html');
+    const server = read('server.js');
     assert.match(client, /function showMessageActionMenu\(event, msgElement\)/);
     assert.match(client, /addAction\('Reply'/);
+    assert.match(client, /setReplyTarget\(msgElement\)/);
+    assert.match(client, /replyTo: activeReply/);
+    assert.match(server, /replyCandidate\.text\.slice\(0, 180\)/);
+    assert.match(html, /id="reply-preview"/);
+    assert.match(client, /message-reply-quote/);
     assert.match(client, /addAction\('React'/);
     assert.match(client, /addAction\('Copy'/);
     assert.match(client, /showMessageActionMenu\(pointerEvent, msgDiv\)/);
