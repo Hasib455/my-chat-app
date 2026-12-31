@@ -1819,6 +1819,7 @@ function handleOutgoingCallResponse(data) {
 }
 
 socket.on('call-response', (data) => {
+    if (callStatus !== 'requesting') return;
     const response = callResponseGate.receive(data);
     if (response) handleOutgoingCallResponse(response);
 });
