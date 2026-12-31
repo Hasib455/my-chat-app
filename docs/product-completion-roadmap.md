@@ -1,7 +1,7 @@
 # Promptly product completion roadmap
 
 Last reviewed: 31 December 2026
-Application-code baseline (excluding later documentation-only commits): production code commit `da6f3f808e569ad4b980f7949aed28be6ed8b52a` and staging deployment commit `9ddfc0352e6994985cbe5843b4fcc6905f56362a` were verified live on 31 December 2026.
+Application-code baseline: production commit `2ce609cd09b954d5e1c5c2cdd51b447446ce7777` and staging sync commit `7583eae7edf19436e5e459ca74d4aa5f8319d4e2` include the moderation recovery and AI-availability fixes. Deployment status is verified separately after each merge.
 
 This roadmap defines what "finished" means for the current Promptly product pass. It separates feature verification from a later public-launch programme. A deployed feature is not considered complete until its main user flows have been exercised in real browsers and its failure states are understood.
 
@@ -24,11 +24,11 @@ Not currently implemented: recorded video-file sharing, permanent user accounts,
 ## Verified engineering baseline
 
 - Production and staging are deployed; staging is synced with the latest production changes. The deployment SHAs are recorded at the top of this document.
-- Reaction delivery acknowledgements and incoming video-call acceptance timeout/duplicate-response protection are included in both deployments.
+- Reaction delivery acknowledgements, incoming video-call acceptance timeout/duplicate-response protection, retryable moderation schema initialization, and AI-unconfigured quota protection are included in the current production/staging code baseline.
 - GitHub Actions validation passed on the current production commit (syntax checks, Node test suite against PostgreSQL, production dependency audit and whitespace validation).
 - The current staging security checkpoint passed its scoped manual retests for forged reply previews, the tested `send-message` room-isolation path, oversized image rejection and Socket.IO polling Origin enforcement.
 - These results apply only to the tested cases; they do not prove all browser flows or all security properties.
-- No open pull requests were found at the time of this review.
+- A top-to-bottom source review was completed on 31 December 2026. Its scope, confirmed fixes, and remaining limitations are documented in [the source audit](source-audit-2026-12-31.md).
 
 ## Completion gates
 
@@ -86,6 +86,6 @@ Keep active security testing on staging and only at a defined checkpoint. For ea
 
 1. Complete manual staging acceptance for the 5–8 MB image range and acknowledged image, GIF, voice-note and sticker sends.
 2. Run the core two-browser acceptance pass, recording exact pass/fail evidence.
-3. Complete video-call and moderation E2E checks; isolate any missing infrastructure before enabling paid services.
+3. Complete video-call and moderation E2E checks; staging currently has no `DATABASE_URL`, so use a separately approved isolated database before attempting live moderation E2E.
 4. Resolve operational warning(s) and polish only issues reproduced during acceptance.
 5. Reassess the public-launch checklist after the current product gates pass.
