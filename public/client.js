@@ -901,6 +901,7 @@ function clearCallTimers() {
 async function startVideoCall(isOfferer) {
     if (isStartingCall || peerConnection) return;
     isStartingCall = true;
+    let attemptId = callAttemptId;
     clearTimeout(callRequestTimeout);
     callRequestTimeout = null;
     setCallUiState('connecting', 'Allow camera and microphone access to continue…');
@@ -913,7 +914,7 @@ async function startVideoCall(isOfferer) {
         const localVid = document.getElementById('local-video');
         const remoteVid = document.getElementById('remote-video');
         const remotePlaceholder = document.getElementById('remote-video-placeholder');
-        const attemptId = ++callAttemptId;
+        attemptId = ++callAttemptId;
         overlay.style.display = 'flex';
         remotePlaceholder.hidden = false;
         remoteVid.srcObject = null;
@@ -923,12 +924,12 @@ async function startVideoCall(isOfferer) {
             }
         }, 45_000);
 
-        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        const acquiredStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         if (callAttemptId !== attemptId) {
-            localStream.getTracks().forEach(track => track.stop());
-            localStream = null;
+            acquiredStream.getTracks().forEach(track => track.stop());
             return;
         }
+        localStream = acquiredStream;
         localVid.srcObject = localStream;
         localVid.play?.().catch(() => {});
         syncCallMediaControls();
@@ -980,26 +981,32 @@ async function startVideoCall(isOfferer) {
 
         if (isOfferer) {
             const offer = await activeConnection.createOffer();
+            if (callAttemptId !== attemptId || peerConnection !== activeConnection) return;
             await activeConnection.setLocalDescription(offer);
+            if (callAttemptId !== attemptId || peerConnection !== activeConnection) return;
             rtcSignalQueue.signalLocalDescription(activeConnection.localDescription, signal => socket.emit('call-signal', signal));
         }
     } catch (error) {
+        if (callAttemptId !== attemptId) return;
         const message = error.name === 'NotAllowedError'
             ? 'Camera or microphone permission was denied. Check your browser permissions and try again.'
             : (error.message || 'Could not start the video call. Please try again.');
         endCall(true, message);
     } finally {
-        isStartingCall = false;
+        if (callAttemptId === attemptId) isStartingCall = false;
     }
 }
 
-async function applyRtcSignal(data, connection) {
-    if (!connection || connection !== peerConnection) return;
+async function applyRtcSignal(data, connection, generation) {
+    if (!connection || !rtcSignalQueue.isCurrent(connection, generation) || connection !== peerConnection) return;
     if (data.sdp) {
         await connection.setRemoteDescription(data.sdp);
+        if (!rtcSignalQueue.isCurrent(connection, generation) || connection !== peerConnection) return;
         if (data.sdp.type === 'offer') {
             const answer = await connection.createAnswer();
+            if (!rtcSignalQueue.isCurrent(connection, generation) || connection !== peerConnection) return;
             await connection.setLocalDescription(answer);
+            if (!rtcSignalQueue.isCurrent(connection, generation) || connection !== peerConnection) return;
             rtcSignalQueue.signalLocalDescription(connection.localDescription, signal => socket.emit('call-signal', signal));
         }
     } else if (data.candidate) {
