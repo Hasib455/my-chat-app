@@ -10,6 +10,7 @@
             this.onError = null;
             this.localDescriptionSignaled = false;
             this.pendingLocalCandidates = [];
+            this.generation = 0;
         }
 
         setApplySignal(handler) {
@@ -22,6 +23,10 @@
             pending.forEach((signal) => this.receive(signal));
         }
 
+        isCurrent(connection, generation) {
+            return generation === this.generation && connection === this.connection;
+        }
+
         receive(signal) {
             if (!this.connection || typeof this.applySignal !== 'function') {
                 if (this.pending.length >= 64) this.pending.shift();
@@ -30,10 +35,16 @@
             }
 
             const connection = this.connection;
+            const generation = this.generation;
             this.chain = this.chain
-                .then(() => this.applySignal(signal, connection))
+                .then(() => {
+                    if (!this.isCurrent(connection, generation)) return;
+                    return this.applySignal(signal, connection, generation);
+                })
                 .catch((error) => {
-                    if (typeof this.onError === 'function') this.onError(error);
+                    if (this.isCurrent(connection, generation) && typeof this.onError === 'function') {
+                        this.onError(error);
+                    }
                 });
             return this.chain;
         }
@@ -55,6 +66,7 @@
         }
 
         reset() {
+            this.generation += 1;
             this.connection = null;
             this.pending = [];
             this.pendingLocalCandidates = [];
