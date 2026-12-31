@@ -61,7 +61,7 @@ test('only the matching ringing invitation can be explicitly expired', () => {
     const calls = new CallRegistry();
     calls.request('room-a', 'alice', 'request-1', 1000);
     assert.equal(calls.expire('room-a', 'alice', 'wrong-id'), null);
-    assert.equal(calls.get('room-a').requestId, 'request-1');
+    assert.equal(calls.get('room-a', 1001).requestId, 'request-1');
     assert.equal(calls.expire('room-a', 'bob', 'request-1'), null);
     assert.equal(calls.expire('room-a', 'alice', 'request-1').requestId, 'request-1');
     assert.equal(calls.get('room-a'), null);
