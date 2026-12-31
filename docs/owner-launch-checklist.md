@@ -1,83 +1,73 @@
 # Owner launch checklist
 
-This checklist collects the remaining owner-only setup and real-device checks. The application code is deployed, but these items need your accounts, legal decisions, or physical devices.
+This checklist separates product acceptance from owner-only launch tasks. The core application is deployed; the remaining work is verification, a few operational decisions, and real-device acceptance.
 
-## 1. Rotate the Safety Desk key
+## 1. Safety Desk access
 
-1. On your own computer, generate a fresh key:
-   ```bash
-   openssl rand -hex 32
-   ```
-2. Open the [Promptly Render service](https://dashboard.render.com/web/srv-d7rlilmgvqtc73bjf080).
-3. Open Environment and edit only `PROMPTLY_MODERATION_ADMIN_KEY`.
-4. Paste the new value into Render, save, and wait for the deployment to become **Live**.
-5. Open `/moderation.html` in a private browser window and verify sign-in.
-6. Do not paste the key into chat, GitHub, screenshots, or source files.
-
-If sign-in still fails, verify that the latest deployment is live and that the value was saved without quotation marks or extra spaces.
+- [x] Rotate the Safety Desk key and verify that sign-in works (completed by the owner on 31 December 2026).
+- Keep the key only in Render Environment and the private browser session. Never paste it into chat, GitHub, screenshots, or source files.
+- Rotate it again if it is suspected to have been exposed.
 
 ## 2. Make the PostgreSQL SSL mode explicit
 
-The production logs currently show a `pg-connection-string` compatibility warning for `sslmode=require`, `prefer`, or `verify-ca`. The current driver treats these as `verify-full`; the warning says a future major version will change their meaning.
+The production logs previously showed a `pg-connection-string` compatibility warning for `sslmode=require`, `prefer`, or `verify-ca`. The current driver treats these as `verify-full`; the warning says a future major version will change their meaning.
 
-- In Render Environment, inspect the existing `DATABASE_URL` without copying it into chat.
-- If its query string contains `sslmode=require` (or another warned alias), change only that parameter to `sslmode=verify-full`.
-- Preserve the hostname, database, username, password, and all other query parameters.
-- Save and wait for **Live**. Check logs for `Moderation database schema is ready.`
+- [ ] In Render Environment, inspect the existing `DATABASE_URL` without copying it into chat.
+- [ ] If its query string contains `sslmode=require` (or another warned alias), change only that parameter to `sslmode=verify-full`.
+- [ ] Preserve the hostname, database, username, password, and all other query parameters.
+- [ ] Save and wait for **Live**. Check logs for `Moderation database schema is ready.` and confirm the warning is gone.
 
 Do not replace the entire connection string with a guessed value.
 
-## 3. Enable reliable video calls with TURN
+## 3. Verify reliable video calls
 
-Promptly currently uses public STUN servers. Some mobile networks, corporate firewalls, and restrictive NATs require a TURN relay.
+Promptly uses public STUN servers by default. Some mobile networks, corporate firewalls, and restrictive NATs require a TURN relay.
 
-1. Choose a TURN provider or server that supports coturn REST credentials using `use-auth-secret`.
-2. Follow [TURN setup](turn-setup.md) to configure the provider.
-3. Add these two environment variables in Render:
-   - `PROMPTLY_TURN_URLS`: comma-separated `turn:` or `turns:` relay URLs.
-   - `PROMPTLY_TURN_SHARED_SECRET`: the provider's TURN REST shared secret.
-4. Save and wait for **Live**.
-5. Test a call between two devices on different networks, ideally Wi-Fi and mobile data.
+- [ ] First complete the two-device call acceptance checks in the staging runbook.
+- [ ] Test at least one call with both devices on different networks (for example, Wi-Fi and mobile data).
+- [ ] If direct connectivity fails, choose a TURN provider or server that supports coturn REST credentials using `use-auth-secret`.
+- [ ] Review provider pricing before provisioning anything.
+- [ ] If a relay is selected, configure `PROMPTLY_TURN_URLS` and `PROMPTLY_TURN_SHARED_SECRET` in Render; never put the shared secret in browser code or chat.
+- [ ] Verify a successful ICE relay candidate and repeat the cross-network call test.
 
-Never put the shared secret in browser code or send it in chat. Do not add a TURN service until you have selected a provider and understand its pricing; a relay may incur usage charges.
+See [TURN setup](turn-setup.md). TURN is an external service and may incur charges; do not provision one without checking cost.
 
-## 4. Set up a proper public domain
+## 4. Set up a proper public domain (public-launch task)
 
 The current Render URL is `https://my-chat-app-p3p3.onrender.com`.
 
-- Decide on a domain name you control.
-- Add it to the Render service's Custom Domains settings and complete the DNS records Render provides.
-- Keep HTTPS enabled and verify both the root domain and any chosen `www` host.
-- Update any public links or social profiles only after the new address works.
+- [ ] Decide on a domain name you control.
+- [ ] Add it to the Render service's Custom Domains settings and complete the DNS records Render provides.
+- [ ] Keep HTTPS enabled and verify the root domain and any chosen `www` host.
+- [ ] Update public links only after the new address works.
 
 The npm package and in-app branding already say Promptly; that does not rename the generated Render URL.
 
-## 5. Complete legal and privacy launch details
+## 5. Complete legal and privacy launch details (public-launch task)
 
 Before publicly promoting Promptly:
 
-- Add the operator's legal name and a monitored contact address to the privacy notice and terms.
-- Decide and document the governing law and dispute/contact process.
-- Confirm data-controller responsibilities and provider data-processing terms for Render, Neon, Google Gemini, fonts, and any TURN relay.
-- Review report retention, backup retention, and the process for privacy requests.
-- Obtain appropriate legal review for the jurisdictions where you intend to offer the service.
+- [ ] Add the operator's legal name and a monitored contact address to the privacy notice and terms.
+- [ ] Decide and document the governing law and dispute/contact process.
+- [ ] Confirm data-controller responsibilities and provider data-processing terms for Render, Neon, Google Gemini, fonts, and any TURN relay.
+- [ ] Review report retention, backup retention, and the process for privacy requests.
+- [ ] Obtain appropriate legal review for the jurisdictions where the service will be offered.
 
 The trust pages currently remain publicly accessible but use `noindex` until these drafts are complete. Do not remove `noindex` until they have been reviewed and approved.
 
-## 6. Run the real-device acceptance checks
+## 6. Real-device product acceptance
 
-Use two devices or browser profiles controlled by the testers:
+Run the checklist in [the operations runbook](operations-runbook.md) using two controlled browser profiles or devices. The highest-priority unverified flows are:
 
-- [ ] Match, exchange text in both directions, leave, and match again.
-- [ ] Send a normal image and verify the image appears for both participants.
-- [ ] Record and send a voice note; confirm the microphone stops after recording.
-- [ ] Test video call request, accept, decline, cancel, hang up, denied permissions, and reconnect.
-- [ ] Repeat video calling across Wi-Fi and mobile data after TURN is configured.
-- [ ] Submit a clearly identified test report with text and images.
-- [ ] Sign in to Safety Desk, view the report and its image evidence, search, filter, and change its status.
-- [ ] Confirm the Safety Desk locks after 15 minutes without activity.
+- [ ] Send an image between 5 MB and 8 MB on staging and confirm it arrives intact for both participants.
+- [ ] Complete the full voice-note and GIF flows.
+- [ ] Complete video-call request/accept/decline/cancel/hang-up and permission-failure cases.
+- [ ] Repeat video calling across Wi-Fi and mobile data.
+- [ ] Submit a clearly labelled test report and verify it in the Safety Desk, including search, filters, evidence and status changes.
+- [ ] Verify the Safety Desk locks after 15 minutes without activity.
+- [ ] Complete the mobile browser pass, especially iPhone Safari and Android Chrome.
 
-Do not submit a report in a real conversation unless both participants understand that it ends the chat.
+Do not submit a report in a real conversation unless both participants understand that it ends the chat. Use staging and isolated test data wherever possible.
 
 ## Production boundaries
 
