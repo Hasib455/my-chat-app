@@ -11,6 +11,7 @@ const { securityHeaders } = require('./lib/security-headers');
 const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImages } = require('./lib/moderation-validation');
 const { allowRateLimitedEvent, allowRateLimitedBurst } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
+const { CallExpiryManager } = require('./lib/call-expiry-manager');
 const { leaveRoomParticipants } = require('./lib/room-cleanup');
 const { buildVerifiedReply, recordRoomMessageDetails } = require('./lib/reply-validation');
 const { buildRtcIceServers } = require('./lib/rtc-config');
@@ -208,6 +209,19 @@ const roomMessageDetails = new Map();
 const roomAiUsage = new Map();
 const roomReportInFlight = new Set();
 const callRegistry = new CallRegistry(30_000);
+const callExpiryManager = new CallExpiryManager({
+    callRegistry,
+    timeoutMs: 30_000,
+    onExpired: (roomId, requestId) => io.to(roomId).emit('call-cancelled', { requestId })
+});
+
+function expireCallIfDue(roomId) {
+    const expired = callRegistry.expireIfDue(roomId);
+    if (!expired) return null;
+    callExpiryManager.clear(roomId);
+    io.to(roomId).emit('call-cancelled', { requestId: expired.requestId });
+    return expired;
+}
 const AI_REQUEST_COOLDOWN_MS = 8_000;
 const AI_ROOM_LIMIT = 12;
 const AI_PROMPT_MAX_LENGTH = 1_200;
@@ -734,6 +748,7 @@ ${userQuery}`;
                 ]
             );
 
+            callExpiryManager.clear(roomId);
             callRegistry.clearRoom(roomId);
             socket.data.reportSubmittedRoom = roomId;
             socket.data.reportTimes = [...recentReports, Date.now()];
@@ -810,12 +825,14 @@ ${userQuery}`;
         const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
         if (!roomId) return reply({ ok: false, reason: 'no-room' });
+        expireCallIfDue(roomId);
         if (!allowRateLimitedEvent(socket.data, 'lastCallRequestAt', 5000)) {
             return reply({ ok: false, reason: 'rate-limited' });
         }
         const requestId = randomUUID();
         const result = callRegistry.request(roomId, socket.id, requestId);
         if (!result.ok) return reply({ ok: false, reason: result.reason });
+        callExpiryManager.schedule(roomId, socket.id, requestId);
         socket.to(roomId).emit('call-request', { from: users[socket.id] || 'Your chat partner', requestId });
         reply({ ok: true, requestId });
     });
@@ -824,11 +841,13 @@ ${userQuery}`;
         const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
         if (!roomId) return reply({ ok: false, reason: 'no-room' });
+        expireCallIfDue(roomId);
         if (!allowRateLimitedEvent(socket.data, 'lastCallResponseAt', 250)) {
             return reply({ ok: false, reason: 'rate-limited' });
         }
         const result = callRegistry.respond(roomId, socket.id, data?.requestId, data?.accepted);
         if (!result.ok) return reply({ ok: false, reason: result.reason });
+        callExpiryManager.clear(roomId);
         io.to(result.callerId).emit('call-response', {
             accepted: result.accepted,
             requestId: data.requestId
@@ -840,12 +859,16 @@ ${userQuery}`;
         const roomId = rooms[socket.id];
         if (!roomId || !allowRateLimitedEvent(socket.data, 'lastCancelCallAt', 250)) return;
         const cancelled = callRegistry.cancel(roomId, socket.id, data?.requestId);
-        if (cancelled) socket.to(roomId).emit('call-cancelled', { requestId: cancelled.requestId });
+        if (cancelled) {
+            callExpiryManager.clear(roomId);
+            socket.to(roomId).emit('call-cancelled', { requestId: cancelled.requestId });
+        }
     });
 
     socket.on('call-signal', (data) => {
         const roomId = rooms[socket.id];
         if (!roomId || !isSafeRtcSignal(data)) return;
+        expireCallIfDue(roomId);
         const call = callRegistry.get(roomId);
         if (call?.status !== 'accepted') return;
         // Allow a short ICE-candidate burst, then cap sustained signaling traffic.
@@ -857,8 +880,13 @@ ${userQuery}`;
 
     socket.on('end-call', () => {
         const roomId = rooms[socket.id];
-        if (roomId && allowRateLimitedEvent(socket.data, 'lastEndCallAt', 250) &&
-            callRegistry.end(roomId)) socket.to(roomId).emit('end-call');
+        if (roomId && allowRateLimitedEvent(socket.data, 'lastEndCallAt', 250)) {
+            const ended = callRegistry.end(roomId);
+            if (ended) {
+                callExpiryManager.clear(roomId);
+                socket.to(roomId).emit('end-call');
+            }
+        }
     });
 
     /**
@@ -896,6 +924,7 @@ ${userQuery}`;
         socket.to(roomId).emit('partner-left');
         const clients = io.sockets.adapter.rooms.get(roomId);
         leaveRoomParticipants({ roomId, clients, rooms, sockets: io.sockets.sockets });
+        callExpiryManager.clear(roomId);
         callRegistry.clearRoom(roomId);
         roomHistory.delete(roomId);
         roomImages.delete(roomId);
@@ -920,6 +949,7 @@ ${userQuery}`;
             leaveRoomParticipants({ roomId, clients, rooms, sockets: io.sockets.sockets });
         }
 
+        if (roomId) callExpiryManager.clear(roomId);
         if (roomId) callRegistry.clearRoom(roomId);
         if (roomId) roomHistory.delete(roomId);
         if (roomId) roomImages.delete(roomId);
