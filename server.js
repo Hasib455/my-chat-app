@@ -489,15 +489,32 @@ io.on('connection', (socket) => {
     /**
      * FEATURE: Messaging (Text & Images)
      */
-    socket.on('send-message', async (data) => {
+    socket.on('send-message', async (data, acknowledge) => {
+        const ack = typeof acknowledge === 'function' ? acknowledge : null;
+        const rejectImage = (message) => {
+            if (data?.type === 'image') ack?.({ ok: false, message });
+        };
         const roomId = rooms[socket.id];
-        if (!roomId || !data || typeof data.text !== 'string') return;
-        if (!allowRateLimitedEvent(socket.data, 'lastMessageAt', data.type === 'gif' ? 0 : 150)) return;
+        if (!roomId || !data || typeof data.text !== 'string') {
+            rejectImage('Your chat is no longer active. Reconnect before sending the image.');
+            return;
+        }
+        if (!allowRateLimitedEvent(socket.data, 'lastMessageAt', data.type === 'gif' ? 0 : 150)) {
+            rejectImage('Please wait a moment before sending another image.');
+            return;
+        }
 
         const messageType = data.type === 'image' ? 'image' : (data.type === 'gif' ? 'gif' : 'text');
         if (messageType === 'image') {
             // Large base64 payloads get a stricter per-socket limit than ordinary text.
-            if (!isSafeImageDataUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastImageAt', 2000)) return;
+            if (!isSafeImageDataUrl(data.text)) {
+                rejectImage('This image was rejected. Use PNG, JPEG, GIF, or WebP under 8 MB and no more than 32 megapixels.');
+                return;
+            }
+            if (!allowRateLimitedEvent(socket.data, 'lastImageAt', 2000)) {
+                rejectImage('Please wait two seconds before sending another image.');
+                return;
+            }
         } else if (messageType === 'gif') {
             if (!isSafeGiphyMediaUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastGifAt', 1000)) return;
         } else if (data.text.length > 4000) {
@@ -538,6 +555,8 @@ io.on('connection', (socket) => {
             if (images.length > REPORT_IMAGE_LIMIT) images.splice(0, images.length - REPORT_IMAGE_LIMIT);
             roomImages.set(roomId, images);
         }
+
+        if (messageType === 'image') ack?.({ ok: true, messageId: message.id });
 
         // Mention @ai or @Promptly anywhere in a text message to summon the shared assistant.
         const mention = messageType === 'text' ? data.text.match(/(^|\s)@(promptly|ai)\b/i) : null;

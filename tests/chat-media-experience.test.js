@@ -91,6 +91,17 @@ test('wallpapers show through the chat shell and message glass colours persist l
 });
 
 
+test('image uploads wait for server acknowledgement and explain rejection', () => {
+    const client = read('public/client.js');
+    const server = read('server.js');
+    assert.match(client, /socket\.timeout\(15_000\)\.emit\('send-message'/);
+    assert.match(client, /Promptly did not confirm the image upload/);
+    assert.match(client, /result\.ok !== true/);
+    assert.match(server, /socket\.on\('send-message', async \(data, acknowledge\)/);
+    assert.match(server, /rejectImage\('This image was rejected/);
+    assert.match(server, /if \(messageType === 'image'\) ack\?\.\(\{ ok: true, messageId: message\.id \}\)/);
+});
+
 test('mobile wallpaper storage, seen receipts and room exit are resilient', () => {
     const client = read('public/client.js');
     const server = read('server.js');
@@ -156,7 +167,7 @@ test('pasting copied images into the composer sends them through the existing im
     assert.match(client, /item\.kind === 'file'/);
     assert.match(client, /item\?\.getAsFile\(\)/);
     assert.match(client, /event\.preventDefault\(\);[\s\S]*?if \(file\) sendImageFile\(file\)/);
-    assert.match(client, /socket\.emit\('send-message', \{ type: 'image', text: reader\.result \}\)/);
+    assert.match(client, /socket\.timeout\(15_000\)\.emit\('send-message', \{ type: 'image', text: reader\.result \}/);
     assert.match(client, /Preserve ordinary text paste|Keep ordinary text paste untouched/);
 });
 
