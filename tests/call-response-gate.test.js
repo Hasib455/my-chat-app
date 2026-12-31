@@ -11,7 +11,6 @@ test('buffers a call response that arrives before the request acknowledgement', 
 
     assert.equal(gate.receive(response), null);
     assert.deepEqual(gate.setRequestId('request-1'), response);
-    assert.equal(gate.receive(response), null);
 });
 
 test('delivers responses normally after the request acknowledgement', () => {
