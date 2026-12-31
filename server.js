@@ -214,6 +214,14 @@ const callExpiryManager = new CallExpiryManager({
     timeoutMs: 30_000,
     onExpired: (roomId, requestId) => io.to(roomId).emit('call-cancelled', { requestId })
 });
+
+function expireCallIfDue(roomId) {
+    const expired = callRegistry.expireIfDue(roomId);
+    if (!expired) return null;
+    callExpiryManager.clear(roomId);
+    io.to(roomId).emit('call-cancelled', { requestId: expired.requestId });
+    return expired;
+}
 const AI_REQUEST_COOLDOWN_MS = 8_000;
 const AI_ROOM_LIMIT = 12;
 const AI_PROMPT_MAX_LENGTH = 1_200;
@@ -817,6 +825,7 @@ ${userQuery}`;
         const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
         if (!roomId) return reply({ ok: false, reason: 'no-room' });
+        expireCallIfDue(roomId);
         if (!allowRateLimitedEvent(socket.data, 'lastCallRequestAt', 5000)) {
             return reply({ ok: false, reason: 'rate-limited' });
         }
@@ -832,6 +841,7 @@ ${userQuery}`;
         const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
         if (!roomId) return reply({ ok: false, reason: 'no-room' });
+        expireCallIfDue(roomId);
         if (!allowRateLimitedEvent(socket.data, 'lastCallResponseAt', 250)) {
             return reply({ ok: false, reason: 'rate-limited' });
         }
@@ -858,6 +868,7 @@ ${userQuery}`;
     socket.on('call-signal', (data) => {
         const roomId = rooms[socket.id];
         if (!roomId || !isSafeRtcSignal(data)) return;
+        expireCallIfDue(roomId);
         const call = callRegistry.get(roomId);
         if (call?.status !== 'accepted') return;
         // Allow a short ICE-candidate burst, then cap sustained signaling traffic.
