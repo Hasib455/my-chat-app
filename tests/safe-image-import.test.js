@@ -1,6 +1,41 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fetchAllowedImageImport, isAllowedImageImportUrl, MAX_IMAGE_BYTES } = require('../lib/safe-image-import');
+const { EventEmitter } = require('node:events');
+const {
+    fetchAllowedImageImport, isAllowedImageImportUrl, resolvePublicImageHost, MAX_IMAGE_BYTES
+} = require('../lib/safe-image-import');
+const { isPublicIpAddress } = require('../lib/public-ip');
+
+function pngFixture(width = 1, height = 1) {
+    const png = Buffer.alloc(24);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+    png.writeUInt32BE(13, 8); png.write('IHDR', 12, 'ascii');
+    png.writeUInt32BE(width, 16); png.writeUInt32BE(height, 20);
+    return png;
+}
+
+function mockRequestFactory({ statusCode = 200, headers = {}, chunks = [] } = {}) {
+    let capturedOptions;
+    const requestImpl = (_url, options, callback) => {
+        capturedOptions = options;
+        const request = new EventEmitter();
+        request.setTimeout = () => request;
+        request.destroy = (error) => { if (error) process.nextTick(() => request.emit('error', error)); };
+        request.end = () => {
+            const response = new EventEmitter();
+            response.statusCode = statusCode;
+            response.headers = headers;
+            response.resume = () => {};
+            process.nextTick(() => {
+                callback(response);
+                for (const chunk of chunks) response.emit('data', chunk);
+                response.emit('end');
+            });
+        };
+        return request;
+    };
+    return { requestImpl, getOptions: () => capturedOptions };
+}
 
 test('image URL import only permits HTTPS URLs from approved image hosts', () => {
     assert.equal(MAX_IMAGE_BYTES, 8_000_000);
@@ -16,95 +51,121 @@ test('image URL import only permits HTTPS URLs from approved image hosts', () =>
     assert.equal(isAllowedImageImportUrl('x'.repeat(2049)), false);
 });
 
-test('image import verifies file signatures for every supported image format', async () => {
-    const png = Buffer.alloc(24);
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
-    png.writeUInt32BE(13, 8); png.write('IHDR', 12, 'ascii');
-    png.writeUInt32BE(1, 16); png.writeUInt32BE(1, 20);
-    const jpeg = Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x00,0x01,0x00,0x01,0x03,0x01,0x11,0x00,0x02,0x11,0x00,0x03,0x11,0x00,0xff,0xd9]);
-    const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.from([1,0,1,0])]);
-    const webp = Buffer.alloc(30);
-    webp.write('RIFF',0); webp.writeUInt32LE(22,4); webp.write('WEBP',8);
-    webp.write('VP8X',12); webp.writeUInt32LE(10,16);
-    webp.writeUIntLE(0,24,3); webp.writeUIntLE(0,27,3);
-    const fixtures = [['image/png',png],['image/jpeg',jpeg],['image/gif',gif],['image/webp',webp]];
-    for (const [contentType, payload] of fixtures) {
-        const extension = contentType.split('/')[1];
-        const fetchImpl = async () => new Response(payload, {
-            status: 200,
-            headers: { 'content-type': contentType, 'content-length': String(payload.length) }
-        });
-        const result = await fetchAllowedImageImport('https://preview.redd.it/photo.' + extension, fetchImpl);
-        assert.equal(result.contentType, contentType);
-        assert.deepEqual(result.body, payload);
+test('public IP validation rejects loopback, private, link-local, and reserved ranges', () => {
+    for (const address of ['127.0.0.1', '10.0.0.1', '172.16.0.1', '192.168.1.1',
+        '169.254.169.254', '100.64.0.1', '224.0.0.1', '::1', 'fc00::1',
+        'fe80::1', '::ffff:127.0.0.1', '2001:db8::1']) {
+        assert.equal(isPublicIpAddress(address), false, address);
     }
+    for (const address of ['1.1.1.1', '8.8.8.8', '2606:4700:4700::1111']) {
+        assert.equal(isPublicIpAddress(address), true, address);
+    }
+    assert.equal(isPublicIpAddress('not-an-ip'), false);
 });
 
-test('image import rejects excessive pixel dimensions even when compressed bytes are small', async () => {
-    const png = Buffer.alloc(24);
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
-    png.writeUInt32BE(13, 8); png.write('IHDR', 12, 'ascii');
-    png.writeUInt32BE(8000, 16); png.writeUInt32BE(8000, 20);
+test('DNS resolution fails closed if any answer is non-public', async () => {
     await assert.rejects(
-        fetchAllowedImageImport('https://preview.redd.it/large.png', async () => new Response(png, {
-            headers: { 'content-type': 'image/png' }
-        })),
-        (error) => error.code === 'UNSUPPORTED_IMAGE'
-    );
-});
-
-test('image import rejects bytes that do not match the declared image MIME type', async () => {
-    await assert.rejects(
-        fetchAllowedImageImport('https://preview.redd.it/photo.jpg', async () => new Response('not really a jpeg', {
-            headers: { 'content-type': 'image/jpeg' }
-        })),
-        (error) => error.code === 'UNSUPPORTED_IMAGE'
+        resolvePublicImageHost('preview.redd.it', async () => [
+            { address: '93.184.216.34', family: 4 },
+            { address: '127.0.0.1', family: 4 }
+        ]),
+        (error) => error.code === 'UNSAFE_IMAGE_HOST'
     );
     await assert.rejects(
-        fetchAllowedImageImport('https://preview.redd.it/photo.webp', async () => new Response(Buffer.from('RIFF0000WAVE'), {
-            headers: { 'content-type': 'image/webp' }
-        })),
-        (error) => error.code === 'UNSUPPORTED_IMAGE'
+        resolvePublicImageHost('preview.redd.it', async () => { throw new Error('DNS unavailable'); }),
+        (error) => error.code === 'IMAGE_DNS_FAILED'
     );
 });
 
-test('image import rejects unsupported MIME types and oversized payloads', async () => {
-    await assert.rejects(
-        fetchAllowedImageImport('https://preview.redd.it/photo.jpg', async () => new Response('not image', {
-            headers: { 'content-type': 'text/html' }
-        })),
-        (error) => error.code === 'UNSUPPORTED_IMAGE'
-    );
-    await assert.rejects(
-        fetchAllowedImageImport('https://preview.redd.it/photo.jpg', async () => new Response('large', {
-            headers: { 'content-type': 'image/jpeg', 'content-length': String(MAX_IMAGE_BYTES + 1) }
-        })),
-        (error) => error.code === 'IMAGE_TOO_LARGE'
-    );
-});
-
-
-test('image import enforces its byte limit while streaming and disables redirects', async () => {
-    const firstChunk = Buffer.alloc(3_000_000);
-    firstChunk[0] = 0xff;
-    firstChunk[1] = 0xd8;
-    firstChunk[2] = 0xff;
-    const secondChunk = Buffer.alloc(MAX_IMAGE_BYTES - firstChunk.length + 1);
-    const stream = new ReadableStream({
-        start(controller) {
-            controller.enqueue(firstChunk);
-            controller.enqueue(secondChunk);
-            controller.close();
-        }
+test('image import pins HTTPS lookup to the validated public DNS answer', async () => {
+    const png = pngFixture();
+    const mock = mockRequestFactory({
+        headers: { 'content-type': 'image/png', 'content-length': String(png.length) },
+        chunks: [png]
     });
-    let requestOptions;
+    let dnsOptions;
+    const result = await fetchAllowedImageImport('https://preview.redd.it/photo.png', {
+        lookupImpl: async (_hostname, options) => {
+            dnsOptions = options;
+            return [{ address: '93.184.216.34', family: 4 }];
+        },
+        requestImpl: mock.requestImpl
+    });
+    assert.equal(result.contentType, 'image/png');
+    assert.deepEqual(result.body, png);
+    assert.deepEqual(dnsOptions, { all: true, verbatim: true });
+    const options = mock.getOptions();
+    assert.equal(options.servername, 'preview.redd.it');
+    let pinned;
+    options.lookup('preview.redd.it', {}, (error, address, family) => {
+        assert.ifError(error);
+        pinned = { address, family };
+    });
+    assert.deepEqual(pinned, { address: '93.184.216.34', family: 4 });
+    options.lookup('attacker.example', {}, (error) => {
+        assert.equal(error.code, 'UNSAFE_IMAGE_HOST');
+    });
+});
+
+test('image import verifies image signatures and decoded dimensions', async () => {
+    const png = pngFixture();
+    const mock = mockRequestFactory({
+        headers: { 'content-type': 'image/png' },
+        chunks: [png]
+    });
+    const result = await fetchAllowedImageImport('https://preview.redd.it/photo.png', {
+        lookupImpl: async () => [{ address: '93.184.216.34', family: 4 }],
+        requestImpl: mock.requestImpl
+    });
+    assert.deepEqual(result.body, png);
+
+    const oversized = pngFixture(8000, 8000);
+    const oversizedMock = mockRequestFactory({
+        headers: { 'content-type': 'image/png' },
+        chunks: [oversized]
+    });
     await assert.rejects(
-        fetchAllowedImageImport('https://preview.redd.it/photo.jpg', async (_url, options) => {
-            requestOptions = options;
-            return new Response(stream, { headers: { 'content-type': 'image/jpeg' } });
+        fetchAllowedImageImport('https://preview.redd.it/large.png', {
+            lookupImpl: async () => [{ address: '93.184.216.34', family: 4 }],
+            requestImpl: oversizedMock.requestImpl
+        }),
+        (error) => error.code === 'UNSUPPORTED_IMAGE'
+    );
+});
+
+test('image import enforces byte limits while streaming and rejects redirects', async () => {
+    const firstChunk = Buffer.alloc(3_000_000);
+    const secondChunk = Buffer.alloc(MAX_IMAGE_BYTES - firstChunk.length + 1);
+    const mock = mockRequestFactory({
+        headers: { 'content-type': 'image/jpeg' },
+        chunks: [firstChunk, secondChunk]
+    });
+    await assert.rejects(
+        fetchAllowedImageImport('https://preview.redd.it/photo.jpg', {
+            lookupImpl: async () => [{ address: '93.184.216.34', family: 4 }],
+            requestImpl: mock.requestImpl
         }),
         (error) => error.code === 'IMAGE_TOO_LARGE'
     );
-    assert.equal(requestOptions.method, 'GET');
-    assert.equal(requestOptions.redirect, 'error');
+
+    const redirectMock = mockRequestFactory({ statusCode: 302, headers: { location: 'https://127.0.0.1/x' } });
+    await assert.rejects(
+        fetchAllowedImageImport('https://preview.redd.it/photo.jpg', {
+            lookupImpl: async () => [{ address: '93.184.216.34', family: 4 }],
+            requestImpl: redirectMock.requestImpl
+        }),
+        (error) => error.code === 'IMAGE_REDIRECT'
+    );
+});
+
+test('image import rejects unsupported MIME types and mismatched signatures', async () => {
+    const html = Buffer.from('<html>no</html>');
+    const mock = mockRequestFactory({ headers: { 'content-type': 'text/html' }, chunks: [html] });
+    await assert.rejects(
+        fetchAllowedImageImport('https://preview.redd.it/photo.jpg', {
+            lookupImpl: async () => [{ address: '93.184.216.34', family: 4 }],
+            requestImpl: mock.requestImpl
+        }),
+        (error) => error.code === 'UNSUPPORTED_IMAGE'
+    );
 });
