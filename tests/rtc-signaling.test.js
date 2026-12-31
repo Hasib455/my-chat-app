@@ -63,3 +63,34 @@ test('incoming RTC signals are applied sequentially when handlers are asynchrono
     await queue.chain;
     assert.deepEqual(applied, ['offer', 'candidate']);
 });
+
+
+test('reset invalidates in-flight and queued signals from the previous call generation', async () => {
+    const queue = new RtcSignalQueue();
+    const oldConnection = { id: 'old-call' };
+    const applied = [];
+    let releaseFirst;
+    queue.setApplySignal(async (signal, connection, generation) => {
+        if (signal.type === 'offer') {
+            await new Promise(resolve => { releaseFirst = resolve; });
+        }
+        if (queue.isCurrent(connection, generation)) applied.push(signal.type);
+    });
+
+    queue.attach(oldConnection);
+    const oldWork = queue.receive({ type: 'offer' });
+    queue.receive({ type: 'candidate' });
+    await Promise.resolve();
+    assert.equal(typeof releaseFirst, 'function');
+
+    queue.reset();
+    releaseFirst();
+    await oldWork;
+    assert.deepEqual(applied, []);
+
+    const newConnection = { id: 'new-call' };
+    queue.attach(newConnection);
+    queue.receive({ type: 'new-offer' });
+    await queue.chain;
+    assert.deepEqual(applied, ['new-offer']);
+});
