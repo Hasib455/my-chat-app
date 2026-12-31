@@ -33,7 +33,6 @@ let isStartingCall = false;
 let callStatus = 'idle';
 let callAttemptId = 0;
 let activeCallRequestId = null;
-const callResponseGate = new window.PromptlyCallResponseGate();
 let callRequestTimeout = null;
 let callConnectionTimeout = null;
 let callDisconnectTimeout = null;
@@ -1333,7 +1332,6 @@ function endCall(notifyPartner = true, message = '') {
 
     if (notifyPartner && wasActive) socket.emit('end-call');
     activeCallRequestId = null;
-    callResponseGate.reset();
     if (message) alert(message);
 }
 
@@ -1529,34 +1527,35 @@ document.getElementById('call-btn').onclick = () => {
         return;
     }
     if (callStatus !== 'idle') return;
-    callResponseGate.begin();
+    const requestId = window.PromptlyCallRequestId.create();
+    activeCallRequestId = requestId;
     setCallUiState('requesting', 'Waiting for the other person to accept…');
     callRequestTimeout = setTimeout(() => {
-        if (callStatus === 'requesting') {
-            if (activeCallRequestId) socket.emit('cancel-call', { requestId: activeCallRequestId });
+        if (callStatus === 'requesting' && activeCallRequestId === requestId) {
+            socket.emit('cancel-call', { requestId });
             endCall(false);
             alert('No answer yet. You can try calling again.');
         }
     }, 30_000);
-    socket.emit('call-request', {}, (result) => {
-        if (!result?.ok) {
-            callResponseGate.reset();
-            clearTimeout(callRequestTimeout);
-            callRequestTimeout = null;
+    socket.timeout(8000).emit('call-request', { requestId }, (error, result) => {
+        if (error) {
+            if (callStatus !== 'requesting' || activeCallRequestId !== requestId) return;
+            socket.emit('cancel-call', { requestId });
+            endCall(false);
+            alert('The call request could not be confirmed. Check your connection and try again.');
+            return;
+        }
+        if (!result?.ok || result.requestId !== requestId) {
+            if (activeCallRequestId !== requestId) return;
             endCall(false);
             alert(result?.reason === 'busy'
                 ? 'A call is already in progress. Try again in a moment.'
                 : 'Could not send the call request. Please try again.');
             return;
         }
-        if (callStatus !== 'requesting') {
-            callResponseGate.reset();
-            socket.emit('cancel-call', { requestId: result.requestId });
-            return;
+        if (callStatus !== 'requesting' || activeCallRequestId !== requestId) {
+            socket.emit('cancel-call', { requestId });
         }
-        activeCallRequestId = result.requestId;
-        const earlyResponse = callResponseGate.setRequestId(result.requestId);
-        if (earlyResponse) handleOutgoingCallResponse(earlyResponse);
     });
 };
 
@@ -1804,9 +1803,8 @@ socket.on('call-cancelled', (data) => {
     alert('The call request was cancelled or timed out.');
 });
 
-function handleOutgoingCallResponse(data) {
+socket.on('call-response', (data) => {
     if (callStatus !== 'requesting' || data?.requestId !== activeCallRequestId) return;
-    callResponseGate.reset();
     clearTimeout(callRequestTimeout);
     callRequestTimeout = null;
     if (data.accepted) {
@@ -1816,12 +1814,6 @@ function handleOutgoingCallResponse(data) {
         endCall(false);
         alert('The other person declined the call.');
     }
-}
-
-socket.on('call-response', (data) => {
-    if (callStatus !== 'requesting') return;
-    const response = callResponseGate.receive(data);
-    if (response) handleOutgoingCallResponse(response);
 });
 
 socket.on('call-signal', (data) => {
