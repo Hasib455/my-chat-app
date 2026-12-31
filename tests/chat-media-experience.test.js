@@ -271,3 +271,14 @@ test('GIF and voice-note sends wait for server acknowledgement and expose failur
     assert.match(server, /rejectMedia\('This GIF link is not supported/);
     assert.match(server, /messageType === 'image' \|\| messageType === 'gif'\) ack\?\.\(\{ ok: true/);
 });
+
+
+test('image picker preflights decoded megapixels and explains the 32 MP limit', () => {
+    const client = read('public/client.js');
+    assert.match(client, /async function sendImageFile\(file\)/);
+    assert.match(client, /createImageBitmap\(file\)/);
+    assert.match(client, /bitmap\.width \* bitmap\.height/);
+    assert.match(client, /currently supports up to 32 megapixels per image/);
+    assert.match(client, /bitmap\?\.close\?\.\(\)/);
+    assert.match(client, /if \(typeof createImageBitmap === 'function'\)/);
+});
