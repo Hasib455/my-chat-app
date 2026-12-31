@@ -1,7 +1,7 @@
 # Promptly product completion roadmap
 
 Last reviewed: 31 December 2026
-Deployment baseline: production and staging were both verified live after the media acknowledgement changes on 31 December 2026. Check the current Render deploy and GitHub branch SHAs before relying on this baseline.
+Deployment baseline: production commit `da6f3f808e569ad4b980f7949aed28be6ed8b52a` and staging commit `9ddfc0352e6994985cbe5843b4fcc6905f56362a` were verified live on 31 December 2026.
 
 This roadmap defines what "finished" means for the current Promptly product pass. It separates feature verification from a later public-launch programme. A deployed feature is not considered complete until its main user flows have been exercised in real browsers and its failure states are understood.
 
@@ -12,7 +12,8 @@ Promptly is a live one-to-one, interest-based chat app with random-match fallbac
 - Text chat, verified reply previews, reactions, typing indicators, and Sent/Seen receipts.
 - Image sharing with an 8 MB source-file ceiling, image import, paste, preview, full-screen viewing, download and copy.
 - Voice notes, GIPHY search, emoji catalogue, Sticker Studio, appearance themes and local wallpapers.
-- Image, GIF, voice-note and sticker sends wait for server acknowledgement and surface rejection or timeout feedback.
+- Image, GIF, voice-note, sticker and reaction sends wait for server acknowledgement and surface rejection or timeout feedback.
+- Incoming video-call acceptance is single-use, has an 8-second acknowledgement timeout, and cleans up the call if confirmation is lost.
 - Peer-to-peer audio/video calls with call signaling, in-call controls and optional TURN support.
 - Shared Gemini assistant with room-level cooldowns, usage limits and optional private unlock.
 - User-submitted safety reports and a private Safety Desk backed by PostgreSQL.
@@ -22,7 +23,8 @@ Not currently implemented: recorded video-file sharing, permanent user accounts,
 
 ## Verified engineering baseline
 
-- Production and staging are deployed; staging is synced with the latest production changes.
+- Production and staging are deployed; staging is synced with the latest production changes. The deployment SHAs are recorded at the top of this document.
+- Reaction delivery acknowledgements and incoming video-call acceptance timeout/duplicate-response protection are included in both deployments.
 - GitHub Actions validation passed on the current production commit (syntax checks, Node test suite against PostgreSQL, production dependency audit and whitespace validation).
 - The current staging security checkpoint passed its scoped manual retests for forged reply previews, the tested `send-message` room-isolation path, oversized image rejection and Socket.IO polling Origin enforcement.
 - These results apply only to the tested cases; they do not prove all browser flows or all security properties.
