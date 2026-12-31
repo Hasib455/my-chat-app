@@ -63,7 +63,7 @@ The app listens on `PORT` when provided, otherwise port 3000. Open `http://local
 - The Safety Desk is served at `/moderation.html`; keep its access key private.
 - The `/healthz` endpoint checks process liveness, not PostgreSQL availability.
 
-See the [GIF setup guide](docs/gif-setup.md), [owner launch checklist](docs/owner-launch-checklist.md), [operations runbook](docs/operations-runbook.md), [moderation setup](docs/moderation-setup.md), and [TURN setup](docs/turn-setup.md) for deployment and operational details.
+See the [GIF setup guide](docs/gif-setup.md), [owner launch checklist](docs/owner-launch-checklist.md), [product completion roadmap](docs/product-completion-roadmap.md), [operations runbook](docs/operations-runbook.md), [moderation setup](docs/moderation-setup.md), and [TURN setup](docs/turn-setup.md) for deployment and operational details.
 
 Public trust pages are available at `/privacy.html`, `/terms.html`, and `/safety.html`. The current legal pages explicitly identify the operator-contact and legal-review items that must be completed before public launch. Promptly is currently configured as an 18+ service; the age confirmation is checked by both the browser and server.
 
