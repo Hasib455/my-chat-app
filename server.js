@@ -754,17 +754,23 @@ ${userQuery}`;
     /**
      * FEATURE: Reactions
      */
-    socket.on('send-reaction', (data) => {
+    socket.on('send-reaction', (data, acknowledge) => {
+        const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
-        if (!allowRateLimitedEvent(socket.data, 'lastReactionAt', 120)) return;
+        if (!allowRateLimitedEvent(socket.data, 'lastReactionAt', 120)) {
+            return reply({ ok: false, message: 'Please wait a moment before reacting again.' });
+        }
         if (!roomId || !data || typeof data.messageId !== 'string' ||
             data.messageId.length > 100 || !roomMessageDetails.get(roomId)?.has(data.messageId) ||
-            typeof data.emoji !== 'string' || !ALLOWED_REACTION_EMOJIS.has(data.emoji)) return;
+            typeof data.emoji !== 'string' || !ALLOWED_REACTION_EMOJIS.has(data.emoji)) {
+            return reply({ ok: false, message: 'That reaction could not be sent.' });
+        }
 
         socket.to(roomId).emit('receive-reaction', {
             messageId: data.messageId,
             emoji: data.emoji
         });
+        reply({ ok: true });
     });
 
     /**
