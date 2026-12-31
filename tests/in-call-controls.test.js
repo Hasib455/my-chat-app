@@ -23,3 +23,14 @@ test('video calls use an accessible in-app incoming call prompt and local media 
     assert.match(css, /\.incoming-call-dialog/);
     assert.match(css, /\.call-control-btn/);
 });
+
+
+test('late media permission and SDP promises cannot overwrite a newer call attempt', () => {
+    const client = fs.readFileSync(path.join(publicDir, 'client.js'), 'utf8');
+    assert.match(client, /const acquiredStream = await navigator\.mediaDevices\.getUserMedia/);
+    assert.match(client, /if \(callAttemptId !== attemptId\) \{\s*acquiredStream\.getTracks\(\)\.forEach\(track => track\.stop\(\)\);\s*return;/);
+    assert.match(client, /const offer = await activeConnection\.createOffer\(\);\s*if \(callAttemptId !== attemptId \|\| peerConnection !== activeConnection\) return;/);
+    assert.match(client, /await activeConnection\.setLocalDescription\(offer\);\s*if \(callAttemptId !== attemptId \|\| peerConnection !== activeConnection\) return;/);
+    assert.match(client, /finally \{\s*if \(callAttemptId === attemptId\) isStartingCall = false;/);
+    assert.match(client, /if \(callAttemptId !== attemptId\) return;\s*const message = error\.name/);
+});
