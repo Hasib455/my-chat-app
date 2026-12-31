@@ -665,11 +665,9 @@ ${userQuery}`;
         } catch (error) {
             console.error("Gemini assistant error:", error.message);
             if (rooms[socket.id] === roomId) {
-                const aiErrorMessage = error.message === 'Gemini is not configured on the server.'
-                    ? 'The shared AI assistant is not configured right now. Your chat is still working.'
-                    : (error.name === 'TimeoutError' || error.name === 'AbortError'
-                        ? 'That AI response took too long. Your chat is still working — please try again.'
-                        : 'I’m having trouble reaching Gemini right now. Your chat is still working — try again in a moment.');
+                const aiErrorMessage = error.name === 'TimeoutError' || error.name === 'AbortError'
+                    ? 'That AI response took too long. Your chat is still working — please try again.'
+                    : 'I’m having trouble reaching Gemini right now. Your chat is still working — try again in a moment.';
                 sendAiNotice(aiErrorMessage);
             }
         } finally {
