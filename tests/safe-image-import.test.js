@@ -6,6 +6,23 @@ const {
 } = require('../lib/safe-image-import');
 const { isPublicIpAddress } = require('../lib/public-ip');
 
+function gifFixture(width = 1, height = 1, frameCount = 1) {
+    const header = Buffer.alloc(13);
+    header.write('GIF89a', 0, 'ascii');
+    header.writeUInt16LE(width, 6);
+    header.writeUInt16LE(height, 8);
+    const frames = [];
+    for (let index = 0; index < frameCount; index += 1) {
+        const descriptor = Buffer.alloc(10);
+        descriptor[0] = 0x2c;
+        descriptor.writeUInt16LE(width, 5);
+        descriptor.writeUInt16LE(height, 7);
+        descriptor[9] = 0x02;
+        frames.push(descriptor, Buffer.from([0x02, 0x02, 0x44, 0x01, 0x00]));
+    }
+    return Buffer.concat([header, ...frames, Buffer.from([0x3b])]);
+}
+
 function pngFixture(width = 1, height = 1) {
     const png = Buffer.alloc(24);
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
