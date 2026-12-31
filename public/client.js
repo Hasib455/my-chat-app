@@ -1527,7 +1527,13 @@ document.getElementById('call-btn').onclick = () => {
         return;
     }
     if (callStatus !== 'idle') return;
-    const requestId = window.PromptlyCallRequestId.create();
+    let requestId;
+    try {
+        requestId = window.PromptlyCallRequestId.create();
+    } catch {
+        alert('Secure call setup is unavailable in this browser. Update your browser and try again.');
+        return;
+    }
     activeCallRequestId = requestId;
     setCallUiState('requesting', 'Waiting for the other person to accept…');
     callRequestTimeout = setTimeout(() => {
@@ -1547,15 +1553,19 @@ document.getElementById('call-btn').onclick = () => {
         }
         if (!result?.ok || result.requestId !== requestId) {
             if (activeCallRequestId !== requestId) return;
+            socket.emit('cancel-call', { requestId });
             endCall(false);
             alert(result?.reason === 'busy'
                 ? 'A call is already in progress. Try again in a moment.'
                 : 'Could not send the call request. Please try again.');
             return;
         }
-        if (callStatus !== 'requesting' || activeCallRequestId !== requestId) {
+        if (activeCallRequestId !== requestId) {
             socket.emit('cancel-call', { requestId });
+            return;
         }
+        // A fast acceptance may already have moved the UI to connecting before this ack arrives.
+        if (callStatus !== 'requesting') return;
     });
 };
 
