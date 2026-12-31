@@ -741,8 +741,7 @@ ${userQuery}`;
             );
 
             callExpiryManager.clear(roomId);
-            callExpiryManager.clear(roomId);
-        callRegistry.clearRoom(roomId);
+            callRegistry.clearRoom(roomId);
             socket.data.reportSubmittedRoom = roomId;
             socket.data.reportTimes = [...recentReports, Date.now()];
             reply({ ok: true, message: 'Your report has been securely submitted. Thank you for helping keep Promptly safe.' });
@@ -914,6 +913,7 @@ ${userQuery}`;
         socket.to(roomId).emit('partner-left');
         const clients = io.sockets.adapter.rooms.get(roomId);
         leaveRoomParticipants({ roomId, clients, rooms, sockets: io.sockets.sockets });
+        callExpiryManager.clear(roomId);
         callRegistry.clearRoom(roomId);
         roomHistory.delete(roomId);
         roomImages.delete(roomId);
