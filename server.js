@@ -76,7 +76,7 @@ app.post('/api/import-image', createRateLimiter({
         const status = error.code === 'IMAGE_TOO_LARGE' ? 413
             : error.code === 'UNSUPPORTED_IMAGE' ? 415 : 502;
         return res.status(status).json({
-            error: status === 413 ? 'That image is larger than 5.5 MB.'
+            error: status === 413 ? 'That image is larger than 8 MB.'
                 : status === 415 ? 'That link does not point to a supported image.'
                 : 'The image host could not provide that image. Try Copy Image or another source.'
         });
@@ -152,7 +152,7 @@ const server = http.createServer(app);
  */
 const { isAllowedSocketOrigin } = require('./lib/socket-origin');
 const io = new Server(server, {
-    maxHttpBufferSize: 1e7,
+    maxHttpBufferSize: 12_000_000,
     // Browser sockets may only originate from the same host as the HTTP service.
     // Requests without Origin remain available for non-browser health/debug clients.
     allowRequest: (req, callback) => callback(null,
