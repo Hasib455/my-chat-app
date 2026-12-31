@@ -1218,7 +1218,17 @@ recordBtn.onclick = async () => {
                         alert('That voice note is too large to send. Try a shorter recording.');
                         return;
                     }
-                    socket.emit('send-voice', { blob: reader.result });
+                    socket.timeout(15_000).emit('send-voice', { blob: reader.result }, (error, result) => {
+                        if (error) {
+                            alert('Promptly did not confirm the voice note. Check your connection and try again.');
+                            return;
+                        }
+                        if (!result || result.ok !== true) {
+                            alert(typeof result?.message === 'string'
+                                ? result.message
+                                : 'The voice note could not be sent. Please try again.');
+                        }
+                    });
                 };
                 reader.onerror = () => alert('Could not process that voice note. Please try again.');
                 reader.readAsDataURL(blob);
@@ -2100,8 +2110,22 @@ gifSearchForm.onsubmit = async (event) => {
             image.referrerPolicy = 'no-referrer';
             button.appendChild(image);
             button.onclick = () => {
-                socket.emit('send-message', { type: 'gif', text: result.url });
-                gifDialog.close();
+                button.disabled = true;
+                gifStatus.textContent = 'Sending GIF…';
+                socket.timeout(15_000).emit('send-message', { type: 'gif', text: result.url }, (error, acknowledgement) => {
+                    button.disabled = false;
+                    if (error) {
+                        gifStatus.textContent = 'Promptly did not confirm the GIF. Check your connection and try again.';
+                        return;
+                    }
+                    if (!acknowledgement || acknowledgement.ok !== true) {
+                        gifStatus.textContent = typeof acknowledgement?.message === 'string'
+                            ? acknowledgement.message
+                            : 'The GIF could not be sent. Please choose another one.';
+                        return;
+                    }
+                    gifDialog.close();
+                });
             };
             gifResults.appendChild(button);
         });

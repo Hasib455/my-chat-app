@@ -491,16 +491,16 @@ io.on('connection', (socket) => {
      */
     socket.on('send-message', async (data, acknowledge) => {
         const ack = typeof acknowledge === 'function' ? acknowledge : null;
-        const rejectImage = (message) => {
-            if (data?.type === 'image') ack?.({ ok: false, message });
+        const rejectMedia = (message) => {
+            if (data?.type === 'image' || data?.type === 'gif') ack?.({ ok: false, message });
         };
         const roomId = rooms[socket.id];
         if (!roomId || !data || typeof data.text !== 'string') {
-            rejectImage('Your chat is no longer active. Reconnect before sending the image.');
+            rejectMedia('Your chat is no longer active. Reconnect before sending media.');
             return;
         }
         if (!allowRateLimitedEvent(socket.data, 'lastMessageAt', data.type === 'gif' ? 0 : 150)) {
-            rejectImage('Please wait a moment before sending another image.');
+            rejectMedia('Please wait a moment before sending media.');
             return;
         }
 
@@ -508,15 +508,22 @@ io.on('connection', (socket) => {
         if (messageType === 'image') {
             // Large base64 payloads get a stricter per-socket limit than ordinary text.
             if (!isSafeImageDataUrl(data.text)) {
-                rejectImage('This image was rejected. Use PNG, JPEG, GIF, or WebP under 8 MB and no more than 32 megapixels.');
+                rejectMedia('This image was rejected. Use PNG, JPEG, GIF, or WebP under 8 MB and no more than 32 megapixels.');
                 return;
             }
             if (!allowRateLimitedEvent(socket.data, 'lastImageAt', 2000)) {
-                rejectImage('Please wait two seconds before sending another image.');
+                rejectMedia('Please wait two seconds before sending another image.');
                 return;
             }
         } else if (messageType === 'gif') {
-            if (!isSafeGiphyMediaUrl(data.text) || !allowRateLimitedEvent(socket.data, 'lastGifAt', 1000)) return;
+            if (!isSafeGiphyMediaUrl(data.text)) {
+                rejectMedia('This GIF link is not supported. Choose another GIF.');
+                return;
+            }
+            if (!allowRateLimitedEvent(socket.data, 'lastGifAt', 1000)) {
+                rejectMedia('Please wait a moment before sending another GIF.');
+                return;
+            }
         } else if (data.text.length > 4000) {
             return;
         }
@@ -556,7 +563,7 @@ io.on('connection', (socket) => {
             roomImages.set(roomId, images);
         }
 
-        if (messageType === 'image') ack?.({ ok: true, messageId: message.id });
+        if (messageType === 'image' || messageType === 'gif') ack?.({ ok: true, messageId: message.id });
 
         // Mention @ai or @Promptly anywhere in a text message to summon the shared assistant.
         const mention = messageType === 'text' ? data.text.match(/(^|\s)@(promptly|ai)\b/i) : null;
@@ -833,9 +840,16 @@ ${userQuery}`;
     /**
      * FEATURE: Voice Notes
      */
-    socket.on('send-voice', (data) => {
+    socket.on('send-voice', (data, acknowledge) => {
+        const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
-        if (!allowRateLimitedEvent(socket.data, 'lastVoiceNoteAt', 2000)) return;
+        if (!roomId) return reply({ ok: false, message: 'Your chat is no longer active. Reconnect before sending the voice note.' });
+        if (!allowRateLimitedEvent(socket.data, 'lastVoiceNoteAt', 2000)) {
+            return reply({ ok: false, message: 'Please wait a moment before sending another voice note.' });
+        }
+        if (!data || !isSafeAudioDataUrl(data.blob)) {
+            return reply({ ok: false, message: 'This voice note could not be accepted. Try recording a shorter note.' });
+        }
         if (roomId && data && isSafeAudioDataUrl(data.blob)) {
             const message = { id: randomUUID(), type: 'audio', text: data.blob };
             recordRoomMessageDetails(
@@ -844,6 +858,7 @@ ${userQuery}`;
             );
             socket.emit('receive-message', { ...message, sender: 'Me' });
             socket.to(roomId).emit('receive-message', { ...message, sender: users[socket.id] });
+            reply({ ok: true, messageId: message.id });
         }
     });
 
