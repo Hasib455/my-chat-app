@@ -98,7 +98,7 @@ test('image uploads wait for server acknowledgement and explain rejection', () =
     assert.match(client, /Promptly did not confirm the image upload/);
     assert.match(client, /result\.ok !== true/);
     assert.match(server, /socket\.on\('send-message', async \(data, acknowledge\)/);
-    assert.match(server, /rejectImage\('This image was rejected/);
+    assert.match(server, /rejectMedia\('This image was rejected/);
     assert.match(server, /if \(messageType === 'image'\) ack\?\.\(\{ ok: true, messageId: message\.id \}\)/);
 });
 
