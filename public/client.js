@@ -713,9 +713,9 @@ function sendImageFile(file) {
         alert('Choose a PNG, JPEG, GIF, or WebP image.');
         return;
     }
-    // Base64 expands the file by roughly one third; stay below the server's 8 MB data-URL limit.
-    if (file.size > 5_500_000) {
-        alert('Images must be 5.5 MB or smaller.');
+    // Base64 expands the file by roughly one third; the transport allows an 8 MB source image.
+    if (file.size > 8_000_000) {
+        alert('Images must be 8 MB or smaller.');
         return;
     }
     if (imageUploadInFlight) {
@@ -734,7 +734,7 @@ function sendImageFile(file) {
     imageUploadInFlight = true;
     const reader = new FileReader();
     reader.onload = () => {
-        if (typeof reader.result !== 'string' || reader.result.length > 8_000_000) {
+        if (typeof reader.result !== 'string' || reader.result.length > 11_000_000) {
             imageUploadInFlight = false;
             alert('This image is too large to send.');
             return;
@@ -793,8 +793,8 @@ async function imageFileFromClipboard(clipboard) {
         throw new Error(message);
     }
     const blob = await response.blob();
-    if (!allowed.test(blob.type) || blob.size > 5_500_000) {
-        throw new Error('This copied image is unsupported or larger than 5.5 MB.');
+    if (!allowed.test(blob.type) || blob.size > 8_000_000) {
+        throw new Error('This copied image is unsupported or larger than 8 MB.');
     }
     return new File([blob], 'pasted-image.' + blob.type.split('/')[1].replace('jpeg', 'jpg'), { type: blob.type });
 }

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { fetchAllowedImageImport, isAllowedImageImportUrl, MAX_IMAGE_BYTES } = require('../lib/safe-image-import');
 
 test('image URL import only permits HTTPS URLs from approved image hosts', () => {
+    assert.equal(MAX_IMAGE_BYTES, 8_000_000);
     assert.equal(isAllowedImageImportUrl('https://preview.redd.it/photo.jpg?width=715&format=pjpg'), true);
     assert.equal(isAllowedImageImportUrl('https://i.redd.it/photo.webp'), true);
     assert.equal(isAllowedImageImportUrl('https://media0.giphy.com/media/id/giphy.gif'), true);
