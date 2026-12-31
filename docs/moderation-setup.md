@@ -26,8 +26,8 @@ The dashboard supports pending, reviewed, dismissed, actioned, and all-report vi
 - It also stores up to the latest 3 shared images, each limited to a 1 MB data URL (roughly 750 KB of image data). Larger images are not attached to reports.
 - Voice recordings are never copied into report evidence.
 - Image evidence is held in server memory only during the active chat and is persisted only after the user explicitly submits a report.
-- Pending reports remain until reviewed.
-- When a report is marked reviewed, dismissed, or actioned, the entire record is scheduled for deletion after 7 days.
+- Pending reports are automatically deleted 30 days after submission.
+- When a report is marked reviewed, dismissed, or actioned, the entire record is scheduled for deletion 7 days after review.
 - A cleanup job runs at startup and every six hours while the Render service is running. It deletes expired reviewed reports.
 - This is an application-level retention policy, not a guarantee of legal compliance or a substitute for a published privacy policy.
 
