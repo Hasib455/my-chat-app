@@ -58,7 +58,7 @@ The app listens on `PORT` when provided, otherwise port 3000. Open `http://local
 - A submitted report stores up to the latest 24 text messages and up to 3 recent eligible images (each bounded to roughly 750 KB).
 - Voice notes and GIF messages are not copied into report evidence. GIF searches send the search phrase to GIPHY; selected GIF media is served by GIPHY.
 - Theme palettes and custom backdrops are stored in the user's browser only; custom backdrops are not uploaded.
-- Reports remain pending until reviewed. A report moved to reviewed, dismissed, or actioned is scheduled for deletion after 7 days.
+- Pending reports are automatically deleted 30 days after submission. Reports marked reviewed, dismissed, or actioned are deleted 7 days after review.
 - Report submission ends the active chat for both participants.
 - The Safety Desk is served at `/moderation.html`; keep its access key private.
 - The `/healthz` endpoint checks process liveness, not PostgreSQL availability.
