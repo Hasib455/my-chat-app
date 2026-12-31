@@ -153,7 +153,7 @@ const server = http.createServer(app);
 const { isAllowedSocketOrigin } = require('./lib/socket-origin');
 const io = new Server(server, {
     maxHttpBufferSize: 12_000_000,
-    // Browser sockets may only originate from the same host as the HTTP service.
+    // Browser sockets must use the exact same host and scheme as the HTTP service.
     // Requests without Origin remain available for non-browser health/debug clients.
     allowRequest: (req, callback) => {
         const forwardedProtocol = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
