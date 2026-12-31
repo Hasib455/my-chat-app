@@ -1,6 +1,6 @@
 # Promptly product completion roadmap
 
-Last reviewed: 31 December 2026  
+Last reviewed: 31 December 2026
 Current production commit: `ea4656369d53f7aaab55d3eeab1460a4d51499c0`
 
 This roadmap defines what "finished" means for the current Promptly product pass. It separates feature verification from a later public-launch programme. A deployed feature is not considered complete until its main user flows have been exercised in real browsers and its failure states are understood.
