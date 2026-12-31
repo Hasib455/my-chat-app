@@ -33,6 +33,7 @@ let isStartingCall = false;
 let callStatus = 'idle';
 let callAttemptId = 0;
 let activeCallRequestId = null;
+const callResponseGate = new window.PromptlyCallResponseGate();
 let callRequestTimeout = null;
 let callConnectionTimeout = null;
 let callDisconnectTimeout = null;
@@ -1332,6 +1333,7 @@ function endCall(notifyPartner = true, message = '') {
 
     if (notifyPartner && wasActive) socket.emit('end-call');
     activeCallRequestId = null;
+    callResponseGate.reset();
     if (message) alert(message);
 }
 
@@ -1527,6 +1529,7 @@ document.getElementById('call-btn').onclick = () => {
         return;
     }
     if (callStatus !== 'idle') return;
+    callResponseGate.begin();
     setCallUiState('requesting', 'Waiting for the other person to accept…');
     callRequestTimeout = setTimeout(() => {
         if (callStatus === 'requesting') {
@@ -1537,6 +1540,7 @@ document.getElementById('call-btn').onclick = () => {
     }, 30_000);
     socket.emit('call-request', {}, (result) => {
         if (!result?.ok) {
+            callResponseGate.reset();
             clearTimeout(callRequestTimeout);
             callRequestTimeout = null;
             endCall(false);
@@ -1546,10 +1550,13 @@ document.getElementById('call-btn').onclick = () => {
             return;
         }
         if (callStatus !== 'requesting') {
+            callResponseGate.reset();
             socket.emit('cancel-call', { requestId: result.requestId });
             return;
         }
         activeCallRequestId = result.requestId;
+        const earlyResponse = callResponseGate.setRequestId(result.requestId);
+        if (earlyResponse) handleOutgoingCallResponse(earlyResponse);
     });
 };
 
@@ -1797,8 +1804,9 @@ socket.on('call-cancelled', (data) => {
     alert('The call request was cancelled or timed out.');
 });
 
-socket.on('call-response', (data) => {
+function handleOutgoingCallResponse(data) {
     if (callStatus !== 'requesting' || data?.requestId !== activeCallRequestId) return;
+    callResponseGate.reset();
     clearTimeout(callRequestTimeout);
     callRequestTimeout = null;
     if (data.accepted) {
@@ -1808,6 +1816,12 @@ socket.on('call-response', (data) => {
         endCall(false);
         alert('The other person declined the call.');
     }
+}
+
+socket.on('call-response', (data) => {
+    if (callStatus !== 'requesting') return;
+    const response = callResponseGate.receive(data);
+    if (response) handleOutgoingCallResponse(response);
 });
 
 socket.on('call-signal', (data) => {
