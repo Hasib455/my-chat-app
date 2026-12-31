@@ -207,8 +207,27 @@ function showMessageActionMenu(event, msgElement) {
 
 function sendReaction(msgElement, emoji) {
     if (!msgElement?.isConnected || typeof emoji !== 'string') return;
+    const container = msgElement.querySelector('.reaction-container');
+    const previousBadge = container?.querySelector('.res-me');
+    const previousEmoji = previousBadge?.textContent || null;
+    const attempt = Number(msgElement.dataset.reactionAttempt || 0) + 1;
+    msgElement.dataset.reactionAttempt = String(attempt);
     applyReaction(msgElement, emoji, false);
-    socket.emit('send-reaction', { emoji, messageId: msgElement.id });
+    socket.timeout(5000).emit('send-reaction', { emoji, messageId: msgElement.id }, (error, result) => {
+        if (!error && result?.ok === true) return;
+        // Ignore an older acknowledgement if the user has already chosen another reaction.
+        if (msgElement.dataset.reactionAttempt !== String(attempt)) return;
+        const currentContainer = msgElement.querySelector('.reaction-container');
+        const currentBadge = currentContainer?.querySelector('.res-me');
+        if (!currentBadge || currentBadge.textContent !== emoji) return;
+        if (previousEmoji) {
+            currentBadge.textContent = previousEmoji;
+            currentBadge.setAttribute('aria-label', 'Your reaction: ' + previousEmoji);
+        } else {
+            currentBadge.remove();
+            if (currentContainer && currentContainer.children.length === 0) currentContainer.remove();
+        }
+    });
 }
 
 function showReactionMenu(event, msgElement) {
