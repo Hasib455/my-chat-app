@@ -37,7 +37,7 @@ Use two browser profiles or devices controlled by the tester. Run active securit
 
 1. Match two users with a shared interest, then match again with no shared interests to verify fallback matching.
 2. Send text in both directions, including rapid consecutive messages. Verify reply previews, reactions, and Sent/Seen receipts.
-3. Send a normal image below 5 MB, then a second image between 5 MB and 8 MB. Confirm both arrive intact for both participants. Confirm an image above 8 MB is rejected with a clear message and does not disconnect either browser. The current limit is 8 MB for the source image; the encoded data URL and Socket.IO transport limits are larger to accommodate encoding overhead.
+3. Send a normal image below 5 MB, then a second image between 5 MB and 8 MB. Confirm both arrive intact for both participants. Confirm an image above 8 MB is rejected with a clear message and does not disconnect either browser. The current limit is 8 MB for the source image; the encoded data URL and Socket.IO transport limits are larger to accommodate encoding overhead. Animated GIF/WebP files are additionally limited to 120 frames and 64 million cumulative decoded canvas pixels; malformed or over-budget animations must be rejected.
 4. Test image paste, supported image-URL import, full-screen viewing, download, and image copy. Unsupported clipboard browsers must show a clear message and must never copy the image URL as text.
 5. Record a voice note, stop it manually, and confirm the microphone indicator turns off. Confirm the automatic 25-second stop also works. Test sending and playback in both directions.
 6. Test GIF search, preview, sending and receiving. Confirm the app remains usable when the GIPHY key is absent or the provider is unavailable.
