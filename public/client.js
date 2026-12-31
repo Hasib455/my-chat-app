@@ -706,7 +706,7 @@ function addMessage(data) {
  */
 document.getElementById('image-btn').onclick = () => document.getElementById('image-input').click();
 
-function sendImageFile(file) {
+async function sendImageFile(file) {
     if (!file) return;
     const allowedTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
     if (!allowedTypes.includes(file.type)) {
@@ -722,16 +722,36 @@ function sendImageFile(file) {
         alert('An image is still being prepared. Please wait a moment.');
         return;
     }
+    imageUploadInFlight = true;
+    // Preflight decoded dimensions in the browser so high-resolution phone photos
+    // are rejected with a useful reason before sending a large Socket.IO payload.
+    if (typeof createImageBitmap === 'function') {
+        let bitmap;
+        try {
+            bitmap = await createImageBitmap(file);
+            const megapixels = bitmap.width * bitmap.height;
+            if (megapixels > 32_000_000) {
+                imageUploadInFlight = false;
+                alert(`This image is ${(megapixels / 1_000_000).toFixed(1)} megapixels. Promptly currently supports up to 32 megapixels per image.`);
+                return;
+            }
+        } catch {
+            // Let the server perform authoritative validation if browser decoding is unavailable.
+        } finally {
+            bitmap?.close?.();
+        }
+    }
     if (!socket.connected) {
+        imageUploadInFlight = false;
         alert('Your chat is reconnecting. Wait until it is connected, then paste the image again.');
         return;
     }
     const imageWaitMs = 2000 - (Date.now() - lastImageUploadAt);
     if (imageWaitMs > 0) {
+        imageUploadInFlight = false;
         alert(`Please wait ${Math.ceil(imageWaitMs / 1000)} second(s) before sending another image.`);
         return;
     }
-    imageUploadInFlight = true;
     const reader = new FileReader();
     reader.onload = () => {
         if (typeof reader.result !== 'string' || reader.result.length > 11_000_000) {
