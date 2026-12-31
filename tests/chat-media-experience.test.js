@@ -99,7 +99,7 @@ test('image uploads wait for server acknowledgement and explain rejection', () =
     assert.match(client, /result\.ok !== true/);
     assert.match(server, /socket\.on\('send-message', async \(data, acknowledge\)/);
     assert.match(server, /rejectMedia\('This image was rejected/);
-    assert.match(server, /if \(messageType === 'image'\) ack\?\.\(\{ ok: true, messageId: message\.id \}\)/);
+    assert.match(server, /if \(messageType === 'image' \|\| messageType === 'gif'\) ack\?\.\(\{ ok: true, messageId: message\.id \}\)/);
 });
 
 test('mobile wallpaper storage, seen receipts and room exit are resilient', () => {
