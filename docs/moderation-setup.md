@@ -28,7 +28,7 @@ The dashboard supports pending, reviewed, dismissed, actioned, and all-report vi
 - Image evidence is held in server memory only during the active chat and is persisted only after the user explicitly submits a report.
 - Pending reports are automatically deleted 30 days after submission.
 - When a report is marked reviewed, dismissed, or actioned, the entire record is scheduled for deletion 7 days after review.
-- A cleanup job runs at startup and every six hours while the Render service is running. It deletes expired reviewed reports.
+- A cleanup job runs at startup and every six hours while the Render service is running. It deletes all expired reports, including pending reports past their 30-day deadline.
 - This is an application-level retention policy, not a guarantee of legal compliance or a substitute for a published privacy policy.
 
 ## Email notifications
