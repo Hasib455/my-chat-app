@@ -1356,10 +1356,20 @@ function declineIncomingCall() {
 
 function acceptIncomingCall() {
     const requestId = activeCallRequestId;
-    if (!requestId) return;
+    if (!requestId || callStatus !== 'ringing') return;
+    // Consume this invitation immediately so a double-click cannot submit two responses.
+    activeCallRequestId = null;
     if (incomingCallDialog.open) incomingCallDialog.close();
     setCallUiState('connecting', 'Preparing your camera and microphone…');
-    socket.emit('call-response', { requestId, accepted: true }, (result) => {
+    socket.timeout(8000).emit('call-response', { requestId, accepted: true }, (error, result) => {
+        // Ignore a late acknowledgement if the user has already left or ended the call.
+        if (callStatus !== 'connecting') return;
+        if (error) {
+            // The server may have accepted even if its acknowledgement was lost.
+            // End the room's call state as well as cleaning up the local UI.
+            endCall(true, 'The call could not be confirmed. Check your connection and ask the other person to call again.');
+            return;
+        }
         if (!result?.ok || !result.accepted) {
             endCall(false, 'That call request has expired. Ask the other person to call again.');
             return;
