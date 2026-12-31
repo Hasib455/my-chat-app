@@ -740,8 +740,19 @@ function sendImageFile(file) {
             return;
         }
         lastImageUploadAt = Date.now();
-        socket.emit('send-message', { type: 'image', text: reader.result });
-        imageUploadInFlight = false;
+        // Wait for an explicit server acknowledgement so rejected uploads never fail silently.
+        socket.timeout(15_000).emit('send-message', { type: 'image', text: reader.result }, (error, result) => {
+            imageUploadInFlight = false;
+            if (error) {
+                alert('Promptly did not confirm the image upload. The connection or upload limit may have interrupted it. Try a smaller image and send again.');
+                return;
+            }
+            if (!result || result.ok !== true) {
+                alert(typeof result?.message === 'string'
+                    ? result.message
+                    : 'The server could not accept this image. Please try another image.');
+            }
+        });
     };
     reader.onerror = () => {
         imageUploadInFlight = false;
