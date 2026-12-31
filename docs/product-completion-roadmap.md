@@ -1,7 +1,7 @@
 # Promptly product completion roadmap
 
 Last reviewed: 31 December 2026
-Application-code baseline: production commit `2ce609cd09b954d5e1c5c2cdd51b447446ce7777` and staging sync commit `7583eae7edf19436e5e459ca74d4aa5f8319d4e2` include the moderation recovery and AI-availability fixes. Deployment status is verified separately after each merge.
+Application-code baseline: production commit `2ce609cd09b954d5e1c5c2cdd51b447446ce7777` and staging sync commit `7583eae7edf19436e5e459ca74d4aa5f8319d4e2` include the moderation recovery and AI-availability fixes; both deployments were verified live on 31 December 2026.
 
 This roadmap defines what "finished" means for the current Promptly product pass. It separates feature verification from a later public-launch programme. A deployed feature is not considered complete until its main user flows have been exercised in real browsers and its failure states are understood.
 
