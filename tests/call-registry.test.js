@@ -41,6 +41,14 @@ test('declined, cancelled, and expired requests cannot be accepted later', () =>
     assert.equal(calls.get('room-a', 33_001), null);
 });
 
+test('caller cancellation still notifies the partner if the expiry timer races it', () => {
+    const calls = new CallRegistry(30_000);
+    calls.request('room-a', 'alice', 'late-cancel', 1000);
+    const cancelled = calls.cancel('room-a', 'alice', 'late-cancel', 31_001);
+    assert.equal(cancelled.requestId, 'late-cancel');
+    assert.equal(calls.get('room-a'), null);
+});
+
 test('only the matching ringing invitation can be explicitly expired', () => {
     const calls = new CallRegistry();
     calls.request('room-a', 'alice', 'request-1', 1000);
