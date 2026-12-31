@@ -49,6 +49,14 @@ test('caller cancellation still notifies the partner if the expiry timer races i
     assert.equal(calls.get('room-a'), null);
 });
 
+test('due invitations can be expired before another call action replaces them', () => {
+    const calls = new CallRegistry(30_000);
+    calls.request('room-a', 'alice', 'old-call', 1000);
+    assert.equal(calls.expireIfDue('room-a', 30_999), null);
+    assert.equal(calls.expireIfDue('room-a', 31_000).requestId, 'old-call');
+    assert.equal(calls.get('room-a'), null);
+});
+
 test('only the matching ringing invitation can be explicitly expired', () => {
     const calls = new CallRegistry();
     calls.request('room-a', 'alice', 'request-1', 1000);
