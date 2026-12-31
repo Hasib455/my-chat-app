@@ -146,9 +146,9 @@ app.get('/api/gifs/search', createRateLimiter({
 
 const server = http.createServer(app);
 
-/** 
- * Initialize Socket.io with a 10MB buffer. 
- * This is CRITICAL for the image-sharing feature to work without disconnecting.
+/**
+ * Keep the Socket.IO payload ceiling above the encoded 8 MB image limit,
+ * while retaining a bounded transport allocation per incoming message.
  */
 const { isAllowedSocketOrigin } = require('./lib/socket-origin');
 const io = new Server(server, {

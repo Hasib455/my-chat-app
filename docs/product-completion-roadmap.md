@@ -1,7 +1,7 @@
 # Promptly product completion roadmap
 
 Last reviewed: 31 December 2026
-Application-code baseline: production commit `2ce609cd09b954d5e1c5c2cdd51b447446ce7777` and staging sync commit `7583eae7edf19436e5e459ca74d4aa5f8319d4e2` include the moderation recovery and AI-availability fixes; both deployments were verified live on 31 December 2026.
+Application-code baseline: production commit `f74dec6cbcdcec95be986bd10d4ba0167e8ea4d5` includes DNS-pinned image imports and bounded animated-image decoding. Staging is being synced to this baseline.
 
 This roadmap defines what "finished" means for the current Promptly product pass. It separates feature verification from a later public-launch programme. A deployed feature is not considered complete until its main user flows have been exercised in real browsers and its failure states are understood.
 
@@ -24,7 +24,7 @@ Not currently implemented: recorded video-file sharing, permanent user accounts,
 ## Verified engineering baseline
 
 - Production and staging are deployed; staging is synced with the latest production changes. The deployment SHAs are recorded at the top of this document.
-- Reaction delivery acknowledgements, incoming video-call acceptance timeout/duplicate-response protection, retryable moderation schema initialization, and AI-unconfigured quota protection are included in the current production/staging code baseline.
+- Reaction delivery acknowledgements, incoming video-call acceptance timeout/duplicate-response protection, retryable moderation schema initialization, AI-unconfigured quota protection, DNS-pinned image imports, and animated-image decode budgets are included in production. Staging sync is in progress.
 - GitHub Actions validation passed on the current production commit (syntax checks, Node test suite against PostgreSQL, production dependency audit and whitespace validation).
 - The current staging security checkpoint passed its scoped manual retests for forged reply previews, the tested `send-message` room-isolation path, oversized image rejection and Socket.IO polling Origin enforcement.
 - These results apply only to the tested cases; they do not prove all browser flows or all security properties.
