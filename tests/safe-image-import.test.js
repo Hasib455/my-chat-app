@@ -71,7 +71,7 @@ test('image URL import only permits HTTPS URLs from approved image hosts', () =>
 test('public IP validation rejects loopback, private, link-local, and reserved ranges', () => {
     for (const address of ['127.0.0.1', '10.0.0.1', '172.16.0.1', '192.168.1.1',
         '169.254.169.254', '100.64.0.1', '224.0.0.1', '::1', 'fc00::1',
-        'fe80::1', '::ffff:127.0.0.1', '2001:db8::1']) {
+        'fe80::1', '::ffff:127.0.0.1', '64:ff9b::808:808', '2001:db8::1']) {
         assert.equal(isPublicIpAddress(address), false, address);
     }
     for (const address of ['1.1.1.1', '8.8.8.8', '2606:4700:4700::1111']) {
