@@ -175,6 +175,33 @@ test('image import enforces byte limits while streaming and rejects redirects', 
     );
 });
 
+test('image import bounds DNS resolution and the complete HTTPS request duration', async () => {
+    await assert.rejects(
+        resolvePublicHostThatNeverCompletes(),
+        (error) => error.code === 'IMAGE_DNS_TIMEOUT'
+    );
+
+    const requestImpl = () => {
+        const request = new EventEmitter();
+        request.setTimeout = () => request;
+        request.end = () => {};
+        request.destroy = (error) => process.nextTick(() => request.emit('error', error));
+        return request;
+    };
+    await assert.rejects(
+        fetchAllowedImageImport('https://preview.redd.it/photo.png', {
+            lookupImpl: async () => [{ address: '93.184.216.34', family: 4 }],
+            requestImpl,
+            timeoutMs: 5
+        }),
+        (error) => error.code === 'IMAGE_TIMEOUT'
+    );
+});
+
+async function resolvePublicHostThatNeverCompletes() {
+    return resolvePublicImageHost('preview.redd.it', () => new Promise(() => {}), 5);
+}
+
 test('image import rejects unsupported MIME types and mismatched signatures', async () => {
     const html = Buffer.from('<html>no</html>');
     const mock = mockRequestFactory({ headers: { 'content-type': 'text/html' }, chunks: [html] });
