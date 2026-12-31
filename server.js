@@ -12,6 +12,7 @@ const { hasReportedRoom, isValidReportId, buildReportTranscript, buildReportImag
 const { allowRateLimitedEvent, allowRateLimitedBurst } = require('./lib/socket-rate-limit');
 const { CallRegistry } = require('./lib/call-registry');
 const { CallExpiryManager } = require('./lib/call-expiry-manager');
+const { isValidCallRequestId } = require('./public/call-request-id');
 const { leaveRoomParticipants } = require('./lib/room-cleanup');
 const { buildVerifiedReply, recordRoomMessageDetails } = require('./lib/reply-validation');
 const { buildRtcIceServers } = require('./lib/rtc-config');
@@ -824,12 +825,13 @@ ${userQuery}`;
     socket.on('call-request', (data, acknowledge) => {
         const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
         const roomId = rooms[socket.id];
+        const requestId = data?.requestId;
         if (!roomId) return reply({ ok: false, reason: 'no-room' });
+        if (!isValidCallRequestId(requestId)) return reply({ ok: false, reason: 'invalid-request' });
         expireCallIfDue(roomId);
         if (!allowRateLimitedEvent(socket.data, 'lastCallRequestAt', 5000)) {
             return reply({ ok: false, reason: 'rate-limited' });
         }
-        const requestId = randomUUID();
         const result = callRegistry.request(roomId, socket.id, requestId);
         if (!result.ok) return reply({ ok: false, reason: result.reason });
         callExpiryManager.schedule(roomId, socket.id, requestId);
