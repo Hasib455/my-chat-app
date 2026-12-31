@@ -2282,11 +2282,23 @@ stickerSendButton.onclick = () => {
     }
     imageUploadInFlight = true;
     lastImageUploadAt = Date.now();
-    socket.emit('send-message', { type: 'image', text: stickerDataUrl });
-    imageUploadInFlight = false;
-    stickerDataUrl = '';
-    invalidateStickerPreview();
-    stickerDialog.close();
+    stickerStatus.textContent = 'Sending your sticker…';
+    socket.timeout(15_000).emit('send-message', { type: 'image', text: stickerDataUrl }, (error, result) => {
+        imageUploadInFlight = false;
+        if (error) {
+            stickerStatus.textContent = 'Promptly did not confirm the sticker upload. Check your connection and try again.';
+            return;
+        }
+        if (!result || result.ok !== true) {
+            stickerStatus.textContent = typeof result?.message === 'string'
+                ? result.message
+                : 'The server could not accept this sticker. Please try again.';
+            return;
+        }
+        stickerDataUrl = '';
+        invalidateStickerPreview();
+        stickerDialog.close();
+    });
 };
 
 window.onload = () => {
