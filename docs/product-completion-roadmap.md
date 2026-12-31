@@ -1,7 +1,8 @@
 # Promptly product completion roadmap
 
 Last reviewed: 31 December 2026
-Current production commit: `ea4656369d53f7aaab55d3eeab1460a4d51499c0`
+Current production commit: `0af20173166fa9ae1639e6831e6a44c86fa66810`
+Current staging commit: `25b2163e91ec296940bed712d1aac101fe09e1d4`
 
 This roadmap defines what "finished" means for the current Promptly product pass. It separates feature verification from a later public-launch programme. A deployed feature is not considered complete until its main user flows have been exercised in real browsers and its failure states are understood.
 
@@ -12,6 +13,7 @@ Promptly is a live one-to-one, interest-based chat app with random-match fallbac
 - Text chat, verified reply previews, reactions, typing indicators, and Sent/Seen receipts.
 - Image sharing with an 8 MB source-file ceiling, image import, paste, preview, full-screen viewing, download and copy.
 - Voice notes, GIPHY search, emoji catalogue, Sticker Studio, appearance themes and local wallpapers.
+- Image, GIF, voice-note and sticker sends wait for server acknowledgement and surface rejection or timeout feedback.
 - Peer-to-peer audio/video calls with call signaling, in-call controls and optional TURN support.
 - Shared Gemini assistant with room-level cooldowns, usage limits and optional private unlock.
 - User-submitted safety reports and a private Safety Desk backed by PostgreSQL.
@@ -35,8 +37,8 @@ Not currently implemented: recorded video-file sharing, permanent user accounts,
 - [ ] Exchange text in both directions, including rapid messages, replies, reactions, typing indicators and read receipts.
 - [ ] Verify image uploads below 5 MB and between 5 MB and 8 MB on staging; verify an image above 8 MB is rejected cleanly.
 - [ ] Verify image paste, supported URL import, viewer, download and clipboard copy.
-- [ ] Verify voice-note recording, manual stop, automatic 25-second stop, delivery and playback.
-- [ ] Verify GIF search and send/receive, including missing-provider behavior.
+- [ ] Verify voice-note recording, manual stop, automatic 25-second stop, delivery and playback; confirm rejected/timed-out sends show feedback.
+- [ ] Verify GIF search and send/receive, including missing-provider behavior; confirm the picker stays open when a send is rejected or times out.
 - [ ] Verify emoji catalogue and Sticker Studio preview/edit/send flows.
 - [ ] Verify leaving, partner disconnect, reconnect and matching again.
 
@@ -81,7 +83,7 @@ Keep active security testing on staging and only at a defined checkpoint. For ea
 
 ## Next work order
 
-1. Close the stale acceptance documentation and test the newly raised 5–8 MB image range on staging.
+1. Complete manual staging acceptance for the 5–8 MB image range and acknowledged image, GIF, voice-note and sticker sends.
 2. Run the core two-browser acceptance pass, recording exact pass/fail evidence.
 3. Complete video-call and moderation E2E checks; isolate any missing infrastructure before enabling paid services.
 4. Resolve operational warning(s) and polish only issues reproduced during acceptance.
