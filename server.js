@@ -230,17 +230,14 @@ const pool = process.env.DATABASE_URL
       })
     : null;
 
-const moderationSchemaReady = pool
-    ? pool.query(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'))
-        .then(() => {
-            console.log('Moderation database schema is ready.');
-            return true;
-        })
-        .catch((error) => {
-            console.error('Moderation database initialization failed:', error.message);
-            return false;
-        })
-    : Promise.resolve(false);
+const { createModerationSchemaGate } = require('./lib/moderation-schema-gate');
+const moderationSchemaGate = createModerationSchemaGate({
+    pool,
+    schemaSql: pool ? fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8') : '',
+    retryDelayMs: 30_000,
+    onReady: () => console.log('Moderation database schema is ready.'),
+    onError: (error) => console.error('Moderation database initialization failed:', error.message)
+});
 
 if (pool) {
     pool.on('error', (error) => console.error('Neon pool error:', error.message));
@@ -251,10 +248,24 @@ if (pool) {
         if (result.rowCount) console.log(`Purged ${result.rowCount} expired moderation report(s).`);
     }).catch((error) => console.error('Moderation retention cleanup failed:', error.message));
 
-    moderationSchemaReady.then((ready) => {
-        if (ready) purgeExpiredReports();
-    });
-    setInterval(purgeExpiredReports, 6 * 60 * 60 * 1000).unref();
+    let initialRetentionCleanupComplete = false;
+    const initializeModerationStorage = async () => {
+        const ready = await moderationSchemaGate.ensureReady();
+        if (ready && !initialRetentionCleanupComplete) {
+            initialRetentionCleanupComplete = true;
+            await purgeExpiredReports();
+        }
+    };
+
+    // A transient database outage during process startup must not disable moderation
+    // until the next deployment. Retry schema initialization with a bounded interval.
+    void initializeModerationStorage();
+    setInterval(() => {
+        if (!moderationSchemaGate.isReady()) void initializeModerationStorage();
+    }, 30_000).unref();
+    setInterval(() => {
+        if (moderationSchemaGate.isReady()) void purgeExpiredReports();
+    }, 6 * 60 * 60 * 1000).unref();
 } else {
     console.warn('DATABASE_URL is not configured; report submission is disabled.');
 }
@@ -319,7 +330,7 @@ app.use('/api/moderation', createRateLimiter({
 
 app.get('/api/moderation/reports', async (req, res) => {
     if (!authorizeModerationRequest(req, res)) return;
-    if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    if (!pool || !(await moderationSchemaGate.ensureReady())) return res.status(503).json({ error: 'Report storage is unavailable.' });
     const status = typeof req.query.status === 'string' ? req.query.status : 'pending';
     const allowedStatuses = new Set(['pending', 'reviewed', 'dismissed', 'actioned', 'all']);
     if (!allowedStatuses.has(status)) return res.status(400).json({ error: 'Invalid report status.' });
@@ -352,7 +363,7 @@ app.get('/api/moderation/reports', async (req, res) => {
 
 app.get('/api/moderation/reports/:id/evidence', async (req, res) => {
     if (!authorizeModerationRequest(req, res)) return;
-    if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    if (!pool || !(await moderationSchemaGate.ensureReady())) return res.status(503).json({ error: 'Report storage is unavailable.' });
     if (!isValidReportId(req.params.id)) return res.status(400).json({ error: 'Invalid report ID.' });
     try {
         const result = await pool.query(
@@ -373,7 +384,7 @@ app.get('/api/moderation/reports/:id/evidence', async (req, res) => {
 
 app.patch('/api/moderation/reports/:id/status', async (req, res) => {
     if (!authorizeModerationRequest(req, res)) return;
-    if (!pool || !(await moderationSchemaReady)) return res.status(503).json({ error: 'Report storage is unavailable.' });
+    if (!pool || !(await moderationSchemaGate.ensureReady())) return res.status(503).json({ error: 'Report storage is unavailable.' });
     if (!isValidReportId(req.params.id)) {
         return res.status(400).json({ error: 'Invalid report ID.' });
     }
@@ -671,7 +682,7 @@ ${userQuery}`;
         if (!allowRateLimitedEvent(socket.data, 'lastReportAttemptAt', 5000)) {
             return reply({ ok: false, message: 'Please wait a few seconds before trying to submit another report.' });
         }
-        if (!pool || !(await moderationSchemaReady)) {
+        if (!pool || !(await moderationSchemaGate.ensureReady())) {
             return reply({ ok: false, message: 'Reports are temporarily unavailable. Please try again later.' });
         }
         if (hasReportedRoom(socket.data, roomId) || roomReportInFlight.has(roomId)) {
