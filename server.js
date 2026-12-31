@@ -155,9 +155,13 @@ const io = new Server(server, {
     maxHttpBufferSize: 12_000_000,
     // Browser sockets may only originate from the same host as the HTTP service.
     // Requests without Origin remain available for non-browser health/debug clients.
-    allowRequest: (req, callback) => callback(null,
-        isAllowedSocketOrigin(req.headers.origin, req.headers.host)
-    ),
+    allowRequest: (req, callback) => {
+        const forwardedProtocol = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+        const requestProtocol = forwardedProtocol === 'https' || forwardedProtocol === 'http'
+            ? forwardedProtocol
+            : (req.socket?.encrypted ? 'https' : 'http');
+        callback(null, isAllowedSocketOrigin(req.headers.origin, req.headers.host, requestProtocol));
+    },
     // Faster dead-peer detection is the fallback when a mobile browser is killed
     // before its pagehide beacon can reach the server.
     pingInterval: 5000,
@@ -172,12 +176,8 @@ app.post('/api/session-close', createRateLimiter({
     message: 'Too many session-close requests.'
 }), (req, res) => {
     const origin = req.get('origin');
-    if (origin) {
-        try {
-            if (new URL(origin).host !== req.get('host')) return res.sendStatus(403);
-        } catch {
-            return res.sendStatus(403);
-        }
+    if (origin && !isAllowedSocketOrigin(origin, req.get('host'), req.protocol)) {
+        return res.sendStatus(403);
     }
     if (req.get('sec-fetch-site') === 'cross-site') return res.sendStatus(403);
     const socketId = typeof req.body?.socketId === 'string' ? req.body.socketId : '';
