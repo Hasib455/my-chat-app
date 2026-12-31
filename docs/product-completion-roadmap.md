@@ -1,8 +1,7 @@
 # Promptly product completion roadmap
 
 Last reviewed: 31 December 2026
-Current production commit: `0af20173166fa9ae1639e6831e6a44c86fa66810`
-Current staging commit: `25b2163e91ec296940bed712d1aac101fe09e1d4`
+Deployment baseline: production and staging were both verified live after the media acknowledgement changes on 31 December 2026. Check the current Render deploy and GitHub branch SHAs before relying on this baseline.
 
 This roadmap defines what "finished" means for the current Promptly product pass. It separates feature verification from a later public-launch programme. A deployed feature is not considered complete until its main user flows have been exercised in real browsers and its failure states are understood.
 
