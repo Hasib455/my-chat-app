@@ -36,6 +36,8 @@ test('image and voice payloads accept only bounded base64 data URLs', () => {
     assert.equal(isSafeImageDataUrl(pngFixture()), true);
     assert.equal(isSafeImageDataUrl('data:image/png;base64,' + 'A'.repeat(MAX_IMAGE_DATA_URL_LENGTH)), false);
     assert.equal(isSafeImageDataUrl(pngFixture(12_001, 1)), false);
+    assert.equal(isSafeImageDataUrl(pngFixture(6000, 5000)), true);
+    assert.equal(isSafeImageDataUrl(pngFixture(6000, 6000)), false);
     assert.equal(isSafeImageDataUrl(pngFixture(8000, 8000)), false);
     assert.equal(isSafeImageDataUrl('data:image/png;base64,aGVsbG8='), false);
     assert.equal(isSafeImageDataUrl('data:image/svg+xml;base64,PHN2Zz4='), false);
