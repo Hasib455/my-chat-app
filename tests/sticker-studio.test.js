@@ -15,7 +15,9 @@ test('Sticker Studio is local-first and uses the existing safe image-message tra
     assert.match(html, /data-sticker-emoji="🦝"/);
     assert.match(client, /function renderStickerPreview\(\)/);
     assert.match(client, /stickerCanvas\.toDataURL\('image\/png'\)/);
-    assert.match(client, /socket\.emit\('send-message', \{ type: 'image', text: stickerDataUrl \}\)/);
+    assert.match(client, /socket\.timeout\(15_000\)\.emit\('send-message', \{ type: 'image', text: stickerDataUrl \}, \(error, result\) =>/);
+    assert.match(client, /stickerStatus\.textContent = 'Sending your sticker…'/);
+    assert.match(client, /stickerDataUrl = '';\s+invalidateStickerPreview\(\);\s+stickerDialog\.close\(\);/);
     assert.match(css, /\.sticker-preview-frame/);
     assert.match(html, /no image API, upload or extra service/);
 });

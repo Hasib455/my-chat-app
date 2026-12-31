@@ -98,8 +98,8 @@ test('image uploads wait for server acknowledgement and explain rejection', () =
     assert.match(client, /Promptly did not confirm the image upload/);
     assert.match(client, /result\.ok !== true/);
     assert.match(server, /socket\.on\('send-message', async \(data, acknowledge\)/);
-    assert.match(server, /rejectImage\('This image was rejected/);
-    assert.match(server, /if \(messageType === 'image'\) ack\?\.\(\{ ok: true, messageId: message\.id \}\)/);
+    assert.match(server, /rejectMedia\('This image was rejected/);
+    assert.match(server, /if \(messageType === 'image' \|\| messageType === 'gif'\) ack\?\.\(\{ ok: true, messageId: message\.id \}\)/);
 });
 
 test('mobile wallpaper storage, seen receipts and room exit are resilient', () => {
@@ -255,4 +255,19 @@ test('Safari close sends beacon and keepalive request, with native unload close 
     assert.match(client, /io\(\{\s*closeOnBeforeunload:\s*true\s*\}\)/);
     assert.match(server, /pingInterval:\s*5000/);
     assert.match(server, /pingTimeout:\s*5000/);
+});
+
+
+test('GIF and voice-note sends wait for server acknowledgement and expose failures', () => {
+    const client = read('public/client.js');
+    const server = read('server.js');
+    assert.match(client, /socket\.timeout\(15_000\)\.emit\('send-voice'/);
+    assert.match(client, /Promptly did not confirm the voice note/);
+    assert.match(client, /socket\.timeout\(15_000\)\.emit\('send-message', \{ type: 'gif', text: result\.url \}/);
+    assert.match(client, /Sending GIF…/);
+    assert.match(client, /Promptly did not confirm the GIF/);
+    assert.match(server, /socket\.on\('send-voice', \(data, acknowledge\)/);
+    assert.match(server, /reply\(\{ ok: true, messageId: message\.id \}\)/);
+    assert.match(server, /rejectMedia\('This GIF link is not supported/);
+    assert.match(server, /messageType === 'image' \|\| messageType === 'gif'\) ack\?\.\(\{ ok: true/);
 });
