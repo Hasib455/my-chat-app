@@ -17,6 +17,7 @@ const { leaveRoomParticipants } = require('./lib/room-cleanup');
 const { buildVerifiedReply, recordRoomMessageDetails } = require('./lib/reply-validation');
 const { buildRtcIceServers } = require('./lib/rtc-config');
 const { createRateLimiter } = require('./lib/http-rate-limit');
+const { createSafeHttpErrorHandler } = require('./lib/http-error-handler');
 const { normalizeAiResponse } = require('./lib/ai-response');
 const { isSafeGiphyMediaUrl } = require('./lib/gif-validation');
 const { TtlCache } = require('./lib/ttl-cache');
@@ -419,6 +420,9 @@ app.patch('/api/moderation/reports/:id/status', async (req, res) => {
         return res.status(500).json({ error: 'Could not update this report.' });
     }
 });
+
+// Keep parser and unexpected Express errors in a predictable JSON shape; never expose stack traces.
+app.use(createSafeHttpErrorHandler());
 
 io.on('connection', (socket) => {
     console.log('Realtime client connected.');
